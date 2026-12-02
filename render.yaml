@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: relance-whatsapp
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: relance-whatsapp
+    buildCommand: npm install --omit=dev
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: relance-whatsapp-db
+          property: connectionString
+
+databases:
+  - name: relance-whatsapp-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    databaseName: relance_whatsapp_db
+    user: relance_whatsapp_db_user
