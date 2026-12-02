@@ -7,7 +7,7 @@
 const API_BASE = 'https://api.chariow.com/v1';
 const COLS = ['cle', 'saleId', 'type', 'boutique', 'storeUrl', 'client', 'prenom', 'telephone', 'email',
   'produitId', 'produit', 'prix', 'lienPaiement', 'detecteLe', 'etape', 'dernierEnvoi', 'etat',
-  'recupereLe', 'montantRecupere', 'drapeau', 'pays', 'emailEnvoye'];
+  'recupereLe', 'montantRecupere', 'drapeau', 'pays'];
 
 export const DEFAULT_SETTINGS = {
   boutiques: [],
@@ -18,12 +18,6 @@ export const DEFAULT_SETTINGS = {
   msgAbandon: "{salutation} {prenom} 👋\n\nJ'ai vu que vous vous intéressiez à « {produit} », mais votre commande n'a pas été finalisée.\n\nAvez-vous rencontré un souci ? Je suis là pour vous aider 🙏\n\nVous pouvez la finaliser ici en 1 minute 👇\n{lien}",
   msgEchec: "{salutation} {prenom} 👋\n\nVotre paiement pour « {produit} » n'est pas passé (cela arrive souvent avec le Mobile Money).\n\nVous pouvez réessayer ici 👇\n{lien}\n\nSi cela bloque encore, répondez-moi simplement ici et je vous aide directement 🙏",
   msg2: "{salutation} {prenom} 😊\n\nPetit rappel : « {produit} » vous attend toujours.\n\nBeaucoup de lecteurs me disent qu'il a changé leur façon de voir les choses. Ne passez pas à côté 👇\n{lien}",
-  emailSujet: "{prenom}, votre paiement par carte n'a pas abouti : voici la solution",
-  emailCorps: "Bonjour {prenom},\n\nVous avez récemment essayé de vous procurer {produits}, mais votre paiement n'a pas pu aboutir.\n\nNous sommes désolés : ces derniers jours, le paiement par carte bancaire rencontre un problème sur notre boutique habituelle. Ce n'est pas de votre faute.\n\nBonne nouvelle : vous pouvez désormais payer par carte, en toute sécurité, sur notre nouvelle boutique. Vous y retrouverez {produits} ainsi que tous nos autres ouvrages.\n\nSi vous avez la moindre question, répondez simplement à cet email, nous vous aiderons personnellement.\n\nQue Dieu vous bénisse,",
-  emailBouton: "Payer par carte maintenant",
-  expNom: "",
-  expEmail: "",
-  emailAuto: false,
   msgCarte: "{salutation} {prenom} 👋\n\nJ'ai vu que vous vouliez « {produit} », mais le paiement n'a pas pu aboutir. En ce moment, le paiement par carte bancaire rencontre un souci sur notre boutique habituelle.\n\nBonne nouvelle : vous pouvez payer par carte en toute sécurité ici 👇\n{lien}\n\nVous y retrouverez « {produit} » et tous nos autres livres. Si vous avez la moindre question, répondez-moi simplement ici 🙏",
   msg3: "{prenom}, ceci est mon dernier message 🙏\n\nSi « {produit} » vous intéresse toujours, le lien est ici 👇\n{lien}\n\nSi vous avez une question ou un souci de paiement, répondez simplement à ce message, je m'en occupe personnellement."
 };
@@ -96,8 +90,6 @@ async function saveSettings(db, s) { await kvSet(db, 'SETTINGS', JSON.stringify(
 
 function publicSettings(s) {
   const c = JSON.parse(JSON.stringify(s));
-  c.brevoMasquee = s.brevoKey ? String(s.brevoKey).slice(0, 10) + '••••' + String(s.brevoKey).slice(-4) : '';
-  delete c.brevoKey;
   c.boutiques = c.boutiques.map(b => ({ nom: b.nom, lienCarte: b.lienCarte || '', cleMasquee: String(b.cle).slice(0, 8) + '••••' + String(b.cle).slice(-4) }));
   return c;
 }
@@ -229,87 +221,6 @@ async function fetchSales(apiKey, status, from) {
   return all;
 }
 
-/* ============================ EMAILS (Brevo) ============================ */
-
-const AFRIQUE = 'DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU YT MA MZ NA NE NG RE RW ST SN SC SL SO ZA SS SD TZ TG TN UG EH ZM ZW'.split(' ');
-function countryCode(r) { const m = String(r.drapeau || '').match(/\/([A-Z]{2})\.svg/i); return m ? m[1].toUpperCase() : ''; }
-function lienCarteDe(s, r) { const b = s.boutiques.find(x => x.nom === r.boutique); return b && b.lienCarte ? b.lienCarte : ''; }
-function eligibleEmail(s, r) {
-  const c = countryCode(r);
-  return !!(r.email && /@/.test(r.email) && !r.emailEnvoye && lienCarteDe(s, r) && c && AFRIQUE.indexOf(c) < 0 &&
-    ['actif', 'termine', 'sans_numero'].indexOf(r.etat) >= 0);
-}
-function groupesEmail(s, rows) {
-  const by = {}, out = [];
-  rows.filter(r => eligibleEmail(s, r)).forEach(r => {
-    const k = String(r.email).toLowerCase() + '|' + r.boutique;
-    if (!by[k]) { by[k] = { email: r.email, prenom: r.prenom, client: r.client, boutique: r.boutique, lien: lienCarteDe(s, r), rows: [] }; out.push(by[k]); }
-    by[k].rows.push(r);
-  });
-  return out;
-}
-function escH(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function prenomPropre(p) { p = String(p || '').trim().split(' ')[0]; return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ''; }
-function listeProduits(rows) {
-  const n = [...new Set(rows.map(r => r.produit))].map(x => '« ' + x + ' »');
-  return n.length <= 1 ? (n[0] || 'nos livres') : n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1];
-}
-export function construireEmail(s, g) {
-  const prenom = prenomPropre(g.prenom || g.client);
-  const produits = listeProduits(g.rows);
-  const remp = t => String(t || '').replace(/\{prenom\}/g, prenom || '').replace(/\{produits?\}/g, produits).replace(/\{lien\}/g, g.lien).replace(/Bonjour\s+,/, 'Bonjour,');
-  const sujet = remp(s.emailSujet).replace(/^\s*,\s*/, '');
-  const corps = remp(s.emailCorps);
-  const nom = s.expNom || g.boutique;
-  const paras = corps.split(/\n{2,}/).map(p => '<p style="margin:0 0 16px">' + escH(p).replace(/\n/g, '<br>') + '</p>').join('');
-  const html = '<!DOCTYPE html><html><body style="margin:0;background:#F6F5F1;font-family:Helvetica,Arial,sans-serif;color:#10130F">' +
-    '<div style="max-width:560px;margin:0 auto;padding:32px 20px">' +
-    '<div style="font-size:13px;letter-spacing:.08em;color:#7C7F78;margin-bottom:18px">' + escH(nom.toUpperCase()) + '</div>' +
-    '<div style="background:#fff;border:1px solid #E7E5DE;border-radius:18px;padding:30px 26px;font-size:16px;line-height:1.6">' + paras +
-    '<div style="text-align:center;margin:26px 0 8px"><a href="' + escH(g.lien) + '" style="display:inline-block;background:#10130F;color:#fff;text-decoration:none;font-weight:600;padding:15px 28px;border-radius:12px;font-size:16px">' + escH(s.emailBouton || 'Payer par carte') + '</a></div>' +
-    '<div style="text-align:center;font-size:12.5px;color:#7C7F78;margin-top:10px">Paiement par carte bancaire sécurisé</div>' +
-    '<p style="margin:26px 0 0">' + escH(nom) + '</p></div>' +
-    '<div style="font-size:12px;color:#A9ABA4;text-align:center;margin-top:18px">Vous recevez cet email car vous avez commencé une commande sur notre boutique.</div>' +
-    '</div></body></html>';
-  const texte = corps + '\n\n' + (s.emailBouton || 'Payer par carte') + ' : ' + g.lien + '\n\n' + nom;
-  return { sujet, html, texte };
-}
-async function brevoEnvoyer(s, g) {
-  const e = construireEmail(s, g);
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': s.brevoKey, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({
-      sender: { name: s.expNom || g.boutique, email: s.expEmail },
-      replyTo: { email: s.expEmail, name: s.expNom || g.boutique },
-      to: [{ email: g.email, name: g.client || g.prenom || '' }],
-      subject: e.sujet, htmlContent: e.html, textContent: e.texte
-    })
-  });
-  if (!res.ok) {
-    const t = await res.text();
-    throw new Error('Brevo ' + res.status + ' : ' + t.slice(0, 160));
-  }
-}
-async function envoyerEmails(db, s, max) {
-  if (!s.brevoKey || !s.expEmail) throw new Error('Configure d’abord Brevo (clé et adresse d’envoi) dans Réglages › Emails.');
-  const db0 = await loadRelances(db);
-  const groupes = groupesEmail(s, db0.rows);
-  let envoyes = 0, erreurs = [];
-  for (const g of groupes.slice(0, max)) {
-    try {
-      await brevoEnvoyer(s, g);
-      const now = new Date().toISOString();
-      for (const r of g.rows) { r.emailEnvoye = now; await saveRow(db, r); }
-      envoyes++;
-    } catch (e) {
-      erreurs.push(g.email + ' : ' + e.message);
-      if (/40[13]/.test(e.message)) break;
-    }
-  }
-  return { envoyes, restants: Math.max(0, groupes.length - envoyes - erreurs.length), erreurs: erreurs.slice(0, 5) };
-}
-
 export async function syncAll(db) {
   await ensureSchema(db);
   // verrou simple pour éviter deux synchros en même temps
@@ -387,10 +298,6 @@ export async function syncAll(db) {
       }
     }
     for (const k of changed) await saveRow(db, db0.byKey[k]);
-    if (s.emailAuto && s.brevoKey && s.expEmail) {
-      try { const r = await envoyerEmails(db, s, 20); if (r.envoyes) log.push('✉️ ' + r.envoyes + ' email(s) envoyé(s)'); }
-      catch (e) { log.push('⚠️ emails : ' + e.message); }
-    }
     await kvSet(db, 'LAST_SYNC', new Date().toISOString());
     const msg = nouveaux + ' nouvelle(s) relance(s), ' + recuperes + ' vente(s) récupérée(s)';
     await kvSet(db, 'LAST_SYNC_LOG', msg + ' — ' + log.join(' · '));
@@ -562,38 +469,6 @@ export function makeApi(db, origin) {
       b.lienCarte = lien;
       await saveSettings(db, s);
       return publicSettings(s);
-    },
-    async api_saveEmail(pin, o) {
-      await checkPin(db, pin);
-      o = o || {};
-      const s = await getSettings(db);
-      if (typeof o.brevoKey === 'string' && o.brevoKey.trim()) {
-        const k = o.brevoKey.trim();
-        const t = await fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': k, accept: 'application/json' } });
-        if (t.status === 401) throw new Error('Clé Brevo refusée. Vérifie que tu as copié une clé API (et pas une clé SMTP).');
-        if (!t.ok) throw new Error('Brevo a répondu ' + t.status);
-        s.brevoKey = k;
-      }
-      if (typeof o.expEmail === 'string') s.expEmail = o.expEmail.trim().slice(0, 120);
-      if (typeof o.expNom === 'string') s.expNom = o.expNom.trim().slice(0, 80);
-      ['emailSujet', 'emailCorps', 'emailBouton'].forEach(k => { if (typeof o[k] === 'string' && o[k].trim()) s[k] = o[k].slice(0, 4000); });
-      if (typeof o.emailAuto === 'boolean') s.emailAuto = o.emailAuto;
-      await saveSettings(db, s);
-      return publicSettings(s);
-    },
-    async api_emailApercu(pin) {
-      await checkPin(db, pin);
-      const s = await getSettings(db);
-      const db0 = await loadRelances(db);
-      const g = groupesEmail(s, db0.rows);
-      const ex = g[0] ? construireEmail(s, g[0]) : null;
-      return { nombre: g.length, exemple: ex ? { a: g[0].email, sujet: ex.sujet, texte: ex.texte } : null,
-        destinataires: g.slice(0, 200).map(x => ({ email: x.email, client: x.client, livres: x.rows.length, pays: countryCode(x.rows[0]) })) };
-    },
-    async api_emailEnvoyer(pin, max) {
-      await checkPin(db, pin);
-      const s = await getSettings(db);
-      return envoyerEmails(db, s, Math.min(Math.max(1, Number(max) || 25), 50));
     },
     async api_removeBoutique(pin, nom) {
       await checkPin(db, pin);

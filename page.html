@@ -152,14 +152,6 @@
   .primary{height:44px;padding:0 18px;border-radius:12px;background:var(--ink);color:#fff;font-weight:500;font-size:14.5px;display:inline-flex;align-items:center;gap:8px;margin-top:16px}
   .primary:disabled{opacity:.55}
   .mt{margin-top:14px}
-  .tog{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;background:var(--sunk);margin-top:14px;cursor:pointer}
-  .tog input{width:20px;height:20px;accent-color:var(--ink)}
-  .tog b{display:block;font-weight:500;font-size:14.5px}
-  .tog span{font-size:13px;color:var(--mute)}
-  .mailbox{border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px;background:#FCFCFA}
-  .mailbox .big{font-size:28px;font-weight:600;letter-spacing:-.03em}
-  .mailbox pre{white-space:pre-wrap;font:inherit;font-size:13.5px;color:var(--ink2);background:var(--sunk);border-radius:10px;padding:12px;margin-top:10px;max-height:260px;overflow:auto}
-  .sent{color:var(--green-ink)}
 
   /* ---------- connexion ---------- */
   .gate{min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -417,7 +409,6 @@ function render() {
       filters() + renderList(g[S.tab]);
   }
   $('app').innerHTML = h + '</div>';
-  if (S.tab === 'settings') apercuEmails();
 }
 function greet() { var hr = new Date().getHours(); return (hr < 12 ? 'Bonjour' : hr < 18 ? 'Bon après-midi' : 'Bonsoir') + ' Josias'; }
 function kpi(v, unit, label) { return '<div class="kpi"><b>' + v + (unit ? '<small>' + esc(unit) + '</small>' : '') + '</b><span>' + label + '</span></div>'; }
@@ -497,8 +488,7 @@ function card(r) {
         ? '<ul>' + r.items.map(function (x) { return '<li>' + esc(x.produit) + '</li>'; }).join('') + '</ul>'
         : '<div class="n">' + esc(r.produit) + '</div>') +
       '<div class="s" style="margin-top:6px">' + esc(r.boutique) + ' · ' + ago(r.detecteLe) + '</div></div><div class="p">' + esc(price(r.prix)) + '</div></div>' +
-    '<div class="prog"><div class="dots">' + dots + '</div><span>' + right + '</span></div>' +
-    (r.emailEnvoye || (r.items && r.items.some(function (x) { return x.emailEnvoye; })) ? '<div class="prog"><span class="sent">✉ Email envoyé ' + ago(r.emailEnvoye || r.items.filter(function (x) { return x.emailEnvoye; })[0].emailEnvoye) + '</span></div>' : '');
+    '<div class="prog"><div class="dots">' + dots + '</div><span>' + right + '</span></div>';
 
   if (r.etat === 'actif') {
     if (!r.lien && !estCarte(r)) h += '<div class="note">Ajoute le lien de ce livre dans les réglages pour qu’il parte dans le message.</div>';
@@ -586,17 +576,6 @@ function renderSettings() {
     '<div class="f"><label for="msg3">3e relance · dernier message</label><textarea class="in" id="msg3">' + esc(s.msg3) + '</textarea></div></div>' +
     '<button class="primary" onclick="saveSettings(this)">Enregistrer</button></div>' +
 
-  '<div class="sec"><h3>Emails aux clients bloqués par la carte</h3><div class="hint">Pour les clients hors d’Afrique (boutiques avec un <b>lien carte</b>) dont le paiement n’a pas abouti. Ils reçoivent un email avec un bouton vers ta boutique carte. Un seul email par personne, même si elle a voulu plusieurs livres. Envoi via ton compte <b>Brevo</b> gratuit (300 emails par jour).</div>' +
-    '<div class="g2"><div class="f"><label for="brevoKey">Clé API Brevo</label><input class="in" id="brevoKey" autocomplete="off" placeholder="' + esc(s.brevoMasquee || 'xkeysib-…') + '"></div>' +
-    '<div class="f"><label for="expEmail">Adresse d’envoi (validée dans Brevo)</label><input class="in" id="expEmail" type="email" value="' + esc(s.expEmail || '') + '" placeholder="contact@…"></div>' +
-    '<div class="f"><label for="expNom">Nom affiché</label><input class="in" id="expNom" value="' + esc(s.expNom || '') + '" placeholder="Powerful Faith"></div>' +
-    '<div class="f"><label for="emailBouton">Texte du bouton</label><input class="in" id="emailBouton" value="' + esc(s.emailBouton || '') + '"></div></div>' +
-    '<div class="f mt"><label for="emailSujet">Objet de l’email</label><input class="in" id="emailSujet" value="' + esc(s.emailSujet || '') + '"></div>' +
-    '<div class="f mt"><label for="emailCorps">Texte de l’email · {prenom} et {produits} sont remplacés</label><textarea class="in" id="emailCorps" style="min-height:240px">' + esc(s.emailCorps || '') + '</textarea></div>' +
-    '<label class="tog"><input type="checkbox" id="emailAuto"' + (s.emailAuto ? ' checked' : '') + '><div><b>Envoi automatique</b><span>Chaque nouveau client concerné reçoit l’email tout seul, sans que tu fasses rien.</span></div></label>' +
-    '<button class="primary" onclick="saveEmail(this)">Enregistrer</button>' +
-    '<div class="mailbox" id="mailbox"><span style="color:var(--mute);font-size:13.5px">Chargement des clients concernés…</span></div></div>' +
-
   '<div class="sec"><h3>Cet appareil</h3><div class="hint">Ton code est demandé sur chaque nouveau téléphone ou ordinateur.</div><button class="ghost" onclick="logout()">' + ic('logout') + 'Se déconnecter</button></div>' +
   '</div>';
 }
@@ -610,42 +589,6 @@ function addShop() {
 }
 function saveCarte(nom, id) {
   call('api_setLienCarte', S.pin, nom, $(id).value).then(function () { toast('Lien carte enregistré'); return load(); }).catch(function (e) { toast(errMsg(e)); });
-}
-function saveEmail(btn) {
-  var o = { brevoKey: $('brevoKey').value, expEmail: $('expEmail').value, expNom: $('expNom').value, emailBouton: $('emailBouton').value,
-    emailSujet: $('emailSujet').value, emailCorps: $('emailCorps').value, emailAuto: $('emailAuto').checked };
-  btn.disabled = true; btn.textContent = 'Vérification…';
-  call('api_saveEmail', S.pin, o).then(function () { btn.disabled = false; btn.textContent = 'Enregistrer'; toast('Réglages email enregistrés'); return load(); })
-    .catch(function (e) { btn.disabled = false; btn.textContent = 'Enregistrer'; toast(errMsg(e), 7000); });
-}
-function apercuEmails() {
-  var box = $('mailbox'); if (!box) return;
-  call('api_emailApercu', S.pin).then(function (a) {
-    if (!$('mailbox')) return;
-    var s = S.data.settings, pret = s.brevoMasquee && s.expEmail;
-    if (!a.nombre) { $('mailbox').innerHTML = '<span style="color:var(--mute);font-size:13.5px">Aucun client à prévenir par email pour l’instant.</span>'; return; }
-    $('mailbox').innerHTML = '<div class="big">' + a.nombre + '</div><div style="color:var(--mute);font-size:13.5px">personne' + (a.nombre > 1 ? 's' : '') + ' à prévenir par email</div>' +
-      '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13.5px">Voir l’email et la liste</summary>' +
-      (a.exemple ? '<pre><b>À :</b> ' + esc(a.exemple.a) + '\n<b>Objet :</b> ' + esc(a.exemple.sujet) + '\n\n' + esc(a.exemple.texte) + '</pre>' : '') +
-      '<pre>' + a.destinataires.map(function (d) { return esc(d.client) + ' · ' + esc(d.email) + ' · ' + esc(d.pays) + (d.livres > 1 ? ' · ' + d.livres + ' livres' : ''); }).join('\n') + '</pre></details>' +
-      (pret ? '<button class="primary" id="sendAll" onclick="envoyerTous(' + a.nombre + ')">Envoyer l’email à ces ' + a.nombre + ' personnes</button>'
-            : '<div class="note" style="margin-top:12px">Ajoute ta clé Brevo et ton adresse d’envoi, puis enregistre, pour pouvoir envoyer.</div>');
-  }).catch(function (e) { if ($('mailbox')) $('mailbox').textContent = errMsg(e); });
-}
-function envoyerTous(n) {
-  if (!confirmBox('Envoyer l’email à ' + n + ' personnes maintenant ?')) return;
-  var b = $('sendAll'), total = 0;
-  b.disabled = true;
-  (function lot() {
-    b.textContent = 'Envoi en cours… ' + total + ' / ' + n;
-    call('api_emailEnvoyer', S.pin, 25).then(function (r) {
-      total += r.envoyes;
-      if (r.erreurs && r.erreurs.length) toast('Erreur : ' + esc(r.erreurs[0]), 8000);
-      if (r.envoyes > 0 && r.restants > 0) return lot();
-      toast(total + ' email' + (total > 1 ? 's' : '') + ' envoyé' + (total > 1 ? 's' : ''), 6000);
-      return load();
-    }).catch(function (e) { b.disabled = false; toast(errMsg(e), 7000); });
-  })();
 }
 function delShop(nom) {
   if (!confirmBox('Retirer la boutique « ' + nom + ' » ?')) return;
