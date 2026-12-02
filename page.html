@@ -268,16 +268,33 @@ function load(first) {
   });
 }
 
+/* ---------- salutation selon l'heure du client ---------- */
+var TZ = { BJ:'Africa/Porto-Novo', TG:'Africa/Lome', CI:'Africa/Abidjan', BF:'Africa/Ouagadougou', SN:'Africa/Dakar', ML:'Africa/Bamako', GN:'Africa/Conakry', NE:'Africa/Niamey', GH:'Africa/Accra', NG:'Africa/Lagos',
+  CM:'Africa/Douala', GA:'Africa/Libreville', CG:'Africa/Brazzaville', CD:'Africa/Kinshasa', TD:'Africa/Ndjamena', CF:'Africa/Bangui', GQ:'Africa/Malabo', MR:'Africa/Nouakchott', MA:'Africa/Casablanca', DZ:'Africa/Algiers', TN:'Africa/Tunis',
+  RW:'Africa/Kigali', BI:'Africa/Bujumbura', UG:'Africa/Kampala', KE:'Africa/Nairobi', MG:'Indian/Antananarivo', RE:'Indian/Reunion', MU:'Indian/Mauritius', DJ:'Africa/Djibouti', ZA:'Africa/Johannesburg',
+  FR:'Europe/Paris', BE:'Europe/Brussels', CH:'Europe/Zurich', LU:'Europe/Luxembourg', DE:'Europe/Berlin', IT:'Europe/Rome', ES:'Europe/Madrid', PT:'Europe/Lisbon', NL:'Europe/Amsterdam', GB:'Europe/London', IE:'Europe/Dublin',
+  CA:'America/Toronto', US:'America/New_York', HT:'America/Port-au-Prince', MQ:'America/Martinique', GP:'America/Guadeloupe', GF:'America/Cayenne', BR:'America/Sao_Paulo' };
+function countryCode(r) { var m = String(r.drapeau || '').match(/\/([A-Z]{2})\.svg/i); return m ? m[1].toUpperCase() : ''; }
+function clientHour(r) {
+  var tz = TZ[countryCode(r)];
+  if (tz) { try { return Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date())); } catch (e) {} }
+  return new Date().getHours();
+}
+function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
+
 /* ---------- message ---------- */
 function template(r) {
   var s = S.data.settings, e = Number(r.etape || 0);
   var t = e === 0 ? (r.type === 'echec' ? s.msgEchec : s.msgAbandon) : (e === 1 ? s.msg2 : s.msg3);
   var prenom = (r.prenom || r.client || '').trim();
   prenom = prenom ? prenom.charAt(0).toUpperCase() + prenom.slice(1).toLowerCase() : '';
+  var sal = salutation(r);
   return String(t || '')
+    .replace(/^\s*(Bonjour|Bonsoir|Bon après-midi|Re-bonjour)\b/, '{salutation}')
+    .replace(/\{salutation\}/g, sal)
     .replace(/\{prenom\}/g, prenom).replace(/\{produit\}/g, r.produit || '')
     .replace(/\{prix\}/g, r.prix || '').replace(/\{boutique\}/g, r.boutique || '')
-    .replace(/\{lien\}/g, r.lien || '').replace(/Bonjour\s+👋/g, 'Bonjour 👋').replace(/^\s*,\s*/, '');
+    .replace(/\{lien\}/g, r.lien || '').replace(/^\s*,\s*/, '');
 }
 function waLink(r) {
   var msg = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
@@ -492,6 +509,7 @@ function refreshLink(cle) { var a = $('wa-' + cle), r = find(cle); if (a && r) a
 
 /* ---------- actions ---------- */
 function sent(cle) {
+  refreshLink(cle);
   var r = find(cle); if (!r) return;
   var n = Number(r.etape || 0) + 1;
   r.etape = n; r.dernierEnvoi = new Date().toISOString(); r.aRelancer = false;
@@ -540,8 +558,8 @@ function renderSettings() {
     '<div class="f"><label for="delai2H">2e relance après (heures)</label><input class="in" type="number" inputmode="numeric" id="delai2H" value="' + esc(s.delai2H) + '"></div>' +
     '<div class="f"><label for="delai3H">3e relance après (heures)</label><input class="in" type="number" inputmode="numeric" id="delai3H" value="' + esc(s.delai3H) + '"></div></div></div>' +
 
-  '<div class="sec"><h3>Messages</h3><div class="hint">Ces mots sont remplacés pour chaque client :</div>' +
-    '<div class="vars"><code>{prenom}</code><code>{produit}</code><code>{prix}</code><code>{lien}</code><code>{boutique}</code></div>' +
+  '<div class="sec"><h3>Messages</h3><div class="hint">Ces mots sont remplacés pour chaque client. <b>{salutation}</b> devient Bonjour, Bon après-midi ou Bonsoir selon l’heure chez le client :</div>' +
+    '<div class="vars"><code>{salutation}</code><code>{prenom}</code><code>{produit}</code><code>{prix}</code><code>{lien}</code><code>{boutique}</code></div>' +
     '<div class="g2"><div class="f"><label for="msgAbandon">1re relance · panier abandonné</label><textarea class="in" id="msgAbandon">' + esc(s.msgAbandon) + '</textarea></div>' +
     '<div class="f"><label for="msgEchec">1re relance · paiement échoué</label><textarea class="in" id="msgEchec">' + esc(s.msgEchec) + '</textarea></div>' +
     '<div class="f"><label for="msg2">2e relance · rappel</label><textarea class="in" id="msg2">' + esc(s.msg2) + '</textarea></div>' +
