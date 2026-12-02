@@ -89,6 +89,7 @@
   .c-red{background:var(--red-soft);color:var(--red)}
   .c-green{background:var(--green-soft);color:var(--green-ink)}
   .c-grey{background:var(--sunk);color:var(--mute)}
+  .c-blue{background:#EAF1FB;color:#1E4F8F}
   .prod{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
   .prod>div:first-child{flex:1;min-width:0}
   .prod .p{flex:none}
@@ -280,12 +281,17 @@ function clientHour(r) {
   if (tz) { try { return Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date())); } catch (e) {} }
   return new Date().getHours();
 }
+var AFRIQUE = 'DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU YT MA MZ NA NE NG RE RW ST SN SC SL SO ZA SS SD TZ TG TN UG EH ZM ZW'.split(' ');
+function lienCarte(r) { var b = (S.data.settings.boutiques || []).filter(function (x) { return x.nom === r.boutique; })[0]; return b && b.lienCarte ? b.lienCarte : ''; }
+function estCarte(r) { var c = countryCode(r); return !!(lienCarte(r) && c && AFRIQUE.indexOf(c) < 0); }
 function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
 
 /* ---------- message ---------- */
 function template(r) {
   var s = S.data.settings, e = Number(r.etape || 0);
-  var t = e === 0 ? (r.type === 'echec' ? s.msgEchec : s.msgAbandon) : (e === 1 ? s.msg2 : s.msg3);
+  var carte = estCarte(r);
+  var t = e === 0 ? (carte ? (s.msgCarte || s.msgEchec) : r.type === 'echec' ? s.msgEchec : s.msgAbandon) : (e === 1 ? s.msg2 : s.msg3);
+  var lien = carte ? lienCarte(r) : (r.lien || '');
   var prenom = (r.prenom || r.client || '').trim();
   prenom = prenom ? prenom.charAt(0).toUpperCase() + prenom.slice(1).toLowerCase() : '';
   var sal = salutation(r);
@@ -294,7 +300,7 @@ function template(r) {
     .replace(/\{salutation\}/g, sal)
     .replace(/\{prenom\}/g, prenom).replace(/\{produit\}/g, r.produit || '')
     .replace(/\{prix\}/g, r.prix || '').replace(/\{boutique\}/g, r.boutique || '')
-    .replace(/\{lien\}/g, r.lien || '').replace(/^\s*,\s*/, '');
+    .replace(/\{lien_carte\}/g, lienCarte(r) || lien).replace(/\{lien\}/g, lien).replace(/^\s*,\s*/, '');
 }
 function waLink(r) {
   var msg = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
@@ -466,6 +472,7 @@ function card(r) {
     : r.etat === 'ignore' ? '<span class="chip c-grey">Mis de côté</span>'
     : r.etat === 'termine' ? '<span class="chip c-grey">Terminé</span>'
     : r.etat === 'sans_numero' ? '<span class="chip c-grey">Sans numéro</span>'
+    : estCarte(r) ? '<span class="chip c-blue">Carte · Selar</span>'
     : r.type === 'echec' ? '<span class="chip c-red">Échoué</span>' : '<span class="chip c-amber">Abandon</span>';
   var dots = '';
   for (var k = 0; k < 3; k++) dots += '<i class="' + (r.etat === 'recupere' ? 'x' : k < e ? 'd' : '') + '"></i>';
@@ -484,7 +491,7 @@ function card(r) {
     '<div class="prog"><div class="dots">' + dots + '</div><span>' + right + '</span></div>';
 
   if (r.etat === 'actif') {
-    if (!r.lien) h += '<div class="note">Ajoute le lien de ce livre dans les réglages pour qu’il parte dans le message.</div>';
+    if (!r.lien && !estCarte(r)) h += '<div class="note">Ajoute le lien de ce livre dans les réglages pour qu’il parte dans le message.</div>';
     var txt = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
     h += '<div class="msg ' + (S.open[r.cle] ? 'open' : '') + '"><textarea oninput="S.edits[\'' + q + '\']=this.value;refreshLink(\'' + q + '\')">' + esc(txt) + '</textarea></div>' +
       '<div class="act">' +
@@ -536,7 +543,9 @@ function sync() {
 function renderSettings() {
   var s = S.data.settings;
   var shops = s.boutiques.map(function (b) {
-    return '<div class="row"><div><div class="nm">' + esc(b.nom) + '</div><div class="sub">' + esc(b.cleMasquee) + '</div></div><button class="ghost" onclick="delShop(\'' + jsq(b.nom) + '\')">Retirer</button></div>';
+    var id = 'lc-' + b.nom.replace(/[^a-z0-9]/gi, '');
+    return '<div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:160px"><div class="nm">' + esc(b.nom) + '</div><div class="sub">' + esc(b.cleMasquee) + '</div></div><button class="ghost" onclick="delShop(\'' + jsq(b.nom) + '\')">Retirer</button>' +
+      '<div class="f" style="flex-basis:100%"><label for="' + id + '">Lien pour payer par carte (clients hors Afrique)</label><div style="display:flex;gap:8px"><input class="in" id="' + id + '" value="' + esc(b.lienCarte || '') + '" placeholder="https://selar.com/m/…"><button class="ghost" onclick="saveCarte(\'' + jsq(b.nom) + '\',\'' + id + '\')">Enregistrer</button></div></div></div>';
   }).join('');
   var prods = S.data.produits.map(function (p) {
     return '<div class="prow"><div class="nm">' + esc(p.produit || p.produitId) + '<small>' + esc(p.boutique || '') + '</small></div>' +
@@ -545,7 +554,7 @@ function renderSettings() {
   }).join('') || '<div class="hint" style="margin:0">Tes livres apparaîtront ici après la première synchronisation.</div>';
 
   return '<div class="set">' +
-  '<div class="sec"><h3>Boutiques Chariow</h3><div class="hint">Sur Chariow : <b>Paramètres</b>, puis <b>Développeur</b>, puis <b>Clés API</b>. Crée une clé et colle-la ici. Une clé par boutique.</div>' +
+  '<div class="sec"><h3>Boutiques Chariow</h3><div class="hint">Sur Chariow : <b>Paramètres</b>, puis <b>Développeur</b>, puis <b>Clés API</b>. Crée une clé et colle-la ici. Une clé par boutique. Si une boutique a un <b>lien carte</b>, ses clients hors d’Afrique reçoivent ce lien à la place.</div>' +
     (shops ? '<div style="margin:-6px 0 18px">' + shops + '</div>' : '') +
     '<div class="g2"><div class="f"><label for="shopName">Nom de la boutique</label><input class="in" id="shopName" placeholder="SPIRITAIX"></div>' +
     '<div class="f"><label for="shopKey">Clé API</label><input class="in" id="shopKey" placeholder="sk_…" autocomplete="off"></div></div>' +
@@ -562,6 +571,7 @@ function renderSettings() {
     '<div class="vars"><code>{salutation}</code><code>{prenom}</code><code>{produit}</code><code>{prix}</code><code>{lien}</code><code>{boutique}</code></div>' +
     '<div class="g2"><div class="f"><label for="msgAbandon">1re relance · panier abandonné</label><textarea class="in" id="msgAbandon">' + esc(s.msgAbandon) + '</textarea></div>' +
     '<div class="f"><label for="msgEchec">1re relance · paiement échoué</label><textarea class="in" id="msgEchec">' + esc(s.msgEchec) + '</textarea></div>' +
+    '<div class="f"><label for="msgCarte">1re relance · client hors Afrique (paiement par carte)</label><textarea class="in" id="msgCarte">' + esc(s.msgCarte || '') + '</textarea></div>' +
     '<div class="f"><label for="msg2">2e relance · rappel</label><textarea class="in" id="msg2">' + esc(s.msg2) + '</textarea></div>' +
     '<div class="f"><label for="msg3">3e relance · dernier message</label><textarea class="in" id="msg3">' + esc(s.msg3) + '</textarea></div></div>' +
     '<button class="primary" onclick="saveSettings(this)">Enregistrer</button></div>' +
@@ -577,6 +587,9 @@ function addShop() {
     return load().then(sync);
   }).catch(function (e) { b.disabled = false; b.textContent = 'Connecter la boutique'; toast(errMsg(e), 7000); });
 }
+function saveCarte(nom, id) {
+  call('api_setLienCarte', S.pin, nom, $(id).value).then(function () { toast('Lien carte enregistré'); return load(); }).catch(function (e) { toast(errMsg(e)); });
+}
 function delShop(nom) {
   if (!confirmBox('Retirer la boutique « ' + nom + ' » ?')) return;
   call('api_removeBoutique', S.pin, nom).then(function () { toast('Boutique retirée'); return load(); }).catch(function (e) { toast(errMsg(e)); });
@@ -587,7 +600,7 @@ function saveLink(id) {
 }
 function saveSettings(btn) {
   var o = {};
-  ['delai1Min', 'delai2H', 'delai3H', 'msgAbandon', 'msgEchec', 'msg2', 'msg3'].forEach(function (k) { o[k] = $(k).value; });
+  ['delai1Min', 'delai2H', 'delai3H', 'msgAbandon', 'msgEchec', 'msgCarte', 'msg2', 'msg3'].forEach(function (k) { o[k] = $(k).value; });
   btn.disabled = true;
   call('api_saveSettings', S.pin, o).then(function () { btn.disabled = false; toast('Réglages enregistrés'); return load(); })
     .catch(function (e) { btn.disabled = false; toast(errMsg(e)); });

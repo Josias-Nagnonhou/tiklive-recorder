@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS = {
   msgAbandon: "{salutation} {prenom} 👋\n\nJ'ai vu que vous vous intéressiez à « {produit} », mais votre commande n'a pas été finalisée.\n\nAvez-vous rencontré un souci ? Je suis là pour vous aider 🙏\n\nVous pouvez la finaliser ici en 1 minute 👇\n{lien}",
   msgEchec: "{salutation} {prenom} 👋\n\nVotre paiement pour « {produit} » n'est pas passé (cela arrive souvent avec le Mobile Money).\n\nVous pouvez réessayer ici 👇\n{lien}\n\nSi cela bloque encore, répondez-moi simplement ici et je vous aide directement 🙏",
   msg2: "{salutation} {prenom} 😊\n\nPetit rappel : « {produit} » vous attend toujours.\n\nBeaucoup de lecteurs me disent qu'il a changé leur façon de voir les choses. Ne passez pas à côté 👇\n{lien}",
+  msgCarte: "{salutation} {prenom} 👋\n\nJ'ai vu que vous vouliez « {produit} », mais le paiement n'a pas pu aboutir. En ce moment, le paiement par carte bancaire rencontre un souci sur notre boutique habituelle.\n\nBonne nouvelle : vous pouvez payer par carte en toute sécurité ici 👇\n{lien}\n\nVous y retrouverez « {produit} » et tous nos autres livres. Si vous avez la moindre question, répondez-moi simplement ici 🙏",
   msg3: "{prenom}, ceci est mon dernier message 🙏\n\nSi « {produit} » vous intéresse toujours, le lien est ici 👇\n{lien}\n\nSi vous avez une question ou un souci de paiement, répondez simplement à ce message, je m'en occupe personnellement."
 };
 
@@ -80,13 +81,16 @@ async function getSettings(db) {
   const s = raw ? JSON.parse(raw) : {};
   Object.keys(DEFAULT_SETTINGS).forEach(k => { if (s[k] === undefined) s[k] = DEFAULT_SETTINGS[k]; });
   if (!Array.isArray(s.boutiques)) s.boutiques = [];
+  s.boutiques.forEach(b => {
+    if (b.lienCarte === undefined && /powerful\s*faith/i.test(b.nom)) b.lienCarte = 'https://selar.com/m/powerfulfaith';
+  });
   return s;
 }
 async function saveSettings(db, s) { await kvSet(db, 'SETTINGS', JSON.stringify(s)); }
 
 function publicSettings(s) {
   const c = JSON.parse(JSON.stringify(s));
-  c.boutiques = c.boutiques.map(b => ({ nom: b.nom, cleMasquee: String(b.cle).slice(0, 8) + '••••' + String(b.cle).slice(-4) }));
+  c.boutiques = c.boutiques.map(b => ({ nom: b.nom, lienCarte: b.lienCarte || '', cleMasquee: String(b.cle).slice(0, 8) + '••••' + String(b.cle).slice(-4) }));
   return c;
 }
 
@@ -434,7 +438,7 @@ export function makeApi(db, origin) {
       ['delai1Min', 'delai2H', 'delai3H', 'joursHistorique'].forEach(k => {
         if (incoming[k] !== undefined && incoming[k] !== '' && !isNaN(Number(incoming[k]))) s[k] = Math.max(0, Number(incoming[k]));
       });
-      ['msgAbandon', 'msgEchec', 'msg2', 'msg3'].forEach(k => {
+      ['msgAbandon', 'msgEchec', 'msgCarte', 'msg2', 'msg3'].forEach(k => {
         if (typeof incoming[k] === 'string' && incoming[k].trim()) s[k] = incoming[k].slice(0, 2000);
       });
       await saveSettings(db, s);
@@ -449,8 +453,20 @@ export function makeApi(db, origin) {
       if (test.code === 403) throw new Error('Clé valide mais sans permission de lire les ventes. Recrée une clé en cochant l’accès aux ventes (sales).');
       if (test.code >= 400) throw new Error('Chariow a répondu ' + test.code + ' : ' + String(test.text).slice(0, 150));
       const s = await getSettings(db);
+      const ancien = s.boutiques.find(b => b.nom === nom);
       s.boutiques = s.boutiques.filter(b => b.nom !== nom);
-      s.boutiques.push({ nom, cle });
+      s.boutiques.push({ nom, cle, lienCarte: ancien ? ancien.lienCarte : undefined });
+      await saveSettings(db, s);
+      return publicSettings(s);
+    },
+    async api_setLienCarte(pin, nom, lien) {
+      await checkPin(db, pin);
+      lien = String(lien || '').trim().slice(0, 500);
+      if (lien && !/^https?:\/\//.test(lien)) throw new Error('Le lien doit commencer par https://');
+      const s = await getSettings(db);
+      const b = s.boutiques.find(x => x.nom === nom);
+      if (!b) throw new Error('Boutique introuvable');
+      b.lienCarte = lien;
       await saveSettings(db, s);
       return publicSettings(s);
     },
