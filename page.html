@@ -304,7 +304,7 @@ function template(r) {
 }
 function waLink(r) {
   var msg = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
-  return 'https://wa.me/' + r.telephone + '?text=' + encodeURIComponent(msg);
+  return 'https://api.whatsapp.com/send?phone=' + r.telephone + '&text=' + encodeURIComponent(msg);
 }
 
 /* ---------- temps & nombres ---------- */
@@ -502,7 +502,7 @@ function card(r) {
       '</div>';
   } else if (r.etat === 'ignore' || r.etat === 'termine') {
     h += '<div class="act"><button class="ghost" onclick="setEtat(\'' + q + '\',\'actif\')">' + ic('undo') + 'Réactiver</button>' +
-      (r.telephone ? '<a class="ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(r.telephone) + '">' + ic('chat') + 'Discussion</a>' : '') + '</div>';
+      (r.telephone ? '<a class="ghost" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=' + esc(r.telephone) + '">' + ic('chat') + 'Discussion</a>' : '') + '</div>';
   }
   return h + '</div>';
 }
