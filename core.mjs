@@ -15,10 +15,10 @@ export const DEFAULT_SETTINGS = {
   delai2H: 24,
   delai3H: 48,
   joursHistorique: 3,
-  msgAbandon: "Bonjour {prenom} 👋\n\nJ'ai vu que tu t'intéressais à « {produit} » mais ta commande n'a pas été finalisée.\n\nTu as rencontré un souci ? Je suis là pour t'aider 🙏\n\nTu peux finaliser ici en 1 minute 👇\n{lien}",
-  msgEchec: "Bonjour {prenom} 👋\n\nTon paiement pour « {produit} » n'est pas passé (ça arrive souvent avec le Mobile Money).\n\nTu peux réessayer ici 👇\n{lien}\n\nSi ça bloque encore, réponds-moi ici et je t'aide directement 🙏",
-  msg2: "Re-bonjour {prenom} 😊\n\nJuste un petit rappel : « {produit} » t'attend toujours.\n\nBeaucoup de personnes me disent qu'il a changé leur façon de voir les choses. Ne passe pas à côté 👇\n{lien}",
-  msg3: "{prenom}, dernier message de ma part 🙏\n\nSi « {produit} » t'intéresse toujours, le lien est ici 👇\n{lien}\n\nSi tu as une question ou un souci de paiement, réponds simplement à ce message, je m'en occupe personnellement."
+  msgAbandon: "Bonjour {prenom} 👋\n\nJ'ai vu que vous vous intéressiez à « {produit} », mais votre commande n'a pas été finalisée.\n\nAvez-vous rencontré un souci ? Je suis là pour vous aider 🙏\n\nVous pouvez la finaliser ici en 1 minute 👇\n{lien}",
+  msgEchec: "Bonjour {prenom} 👋\n\nVotre paiement pour « {produit} » n'est pas passé (cela arrive souvent avec le Mobile Money).\n\nVous pouvez réessayer ici 👇\n{lien}\n\nSi cela bloque encore, répondez-moi simplement ici et je vous aide directement 🙏",
+  msg2: "Bonjour {prenom} 😊\n\nPetit rappel : « {produit} » vous attend toujours.\n\nBeaucoup de lecteurs me disent qu'il a changé leur façon de voir les choses. Ne passez pas à côté 👇\n{lien}",
+  msg3: "{prenom}, ceci est mon dernier message 🙏\n\nSi « {produit} » vous intéresse toujours, le lien est ici 👇\n{lien}\n\nSi vous avez une question ou un souci de paiement, répondez simplement à ce message, je m'en occupe personnellement."
 };
 
 /* ============================ STOCKAGE (D1) ============================ */
