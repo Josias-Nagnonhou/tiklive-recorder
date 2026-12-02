@@ -28,7 +28,24 @@ const db = {
   }
 };
 
-let ready = ensureSchema(db).catch(e => console.error('schema', e));
+// Reprise unique des données de l'ancienne version (variable MIGRATION_JSON, supprimée ensuite)
+async function migrate() {
+  const raw = process.env.MIGRATION_JSON;
+  if (!raw) return;
+  const done = await db.prepare('SELECT v FROM rw_kv WHERE k = ?').bind('MIGRATED').first();
+  if (done) return;
+  const m = JSON.parse(raw);
+  for (const [k, v] of Object.entries(m.kv || {})) {
+    await db.prepare('INSERT INTO rw_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, typeof v === 'string' ? v : JSON.stringify(v)).run();
+  }
+  for (const r of m.relances || []) {
+    await db.prepare('INSERT INTO rw_relances (cle, data) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET data = excluded.data').bind(r.cle, JSON.stringify(r)).run();
+  }
+  await db.prepare('INSERT INTO rw_kv (k, v) VALUES (?, ?)').bind('MIGRATED', new Date().toISOString()).run();
+  console.log('Reprise des données terminée');
+}
+
+let ready = ensureSchema(db).then(migrate).catch(e => console.error('schema/migration', e));
 
 const server = http.createServer(async (req, res) => {
   try {
