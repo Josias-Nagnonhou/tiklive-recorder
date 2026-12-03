@@ -282,8 +282,40 @@ function clientHour(r) {
   return new Date().getHours();
 }
 var AFRIQUE = 'DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU YT MA MZ NA NE NG RE RW ST SN SC SL SO ZA SS SD TZ TG TN UG EH ZM ZW'.split(' ');
-function lienCarte(r) { var b = (S.data.settings.boutiques || []).filter(function (x) { return x.nom === r.boutique; })[0]; return b && b.lienCarte ? b.lienCarte : ''; }
-function estCarte(r) { var c = countryCode(r); return !!(lienCarte(r) && c && AFRIQUE.indexOf(c) < 0); }
+var SELAR = {
+  'selar.com/m/powerfulfaith': [
+    ['https://selar.com/cz87x42613', 'Secrets Interdits des Anciens Serviteurs de Dieu Révélés'],
+    ['https://selar.com/411p907038', "Portes Fermées : Comprendre et briser les liens de l'occultisme, du vaudou et des dérives sectaires"],
+    ['https://selar.com/t401kjp99o', "Les psaumes qui garantissent l'emploi en 7 jours"],
+    ['https://selar.com/c21226qun9', "LES LOIS SECRÈTES – Les codes spirituels interdits de l'abondance financière"],
+    ['https://selar.com/5722965t96', 'Les 81 jours à Saint Michel – Le protocole de délivrance que les églises gardent secret'],
+    ['https://selar.com/3823yp96y6', 'Le Mystère des Anges et des Archanges'],
+    ['https://selar.com/1a9fc7z177', "Le Grand Passage : le guide de prière pour préparer Noël, fermer l'année et réussir 2027"],
+    ['https://selar.com/0h134279l6', "L'arme spirituelle oubliée qui a sauvé des milliers d'enfants des griffes des sorciers"],
+    ['https://selar.com/1363701066', 'Codes secrets des Psaumes qui ont Transformé des Milliers de Vies en Silence'],
+    ['https://selar.com/6gv61n3261', 'Brisé, Puis Libéré : Le Protocole de Délivrance en 21 Jours'],
+    ['https://selar.com/p4721649es', '31 Jours de prières et déclarations prophétiques']
+  ]
+};
+function mots(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w.length > 3; }); }
+function selarProduit(base, nom) {
+  var key = String(base).replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '').toLowerCase();
+  var liste = SELAR[key]; if (!liste || !nom) return '';
+  var a = mots(nom), best = '', score = 0;
+  liste.forEach(function (x) {
+    var b = mots(x[1]); var n = a.filter(function (w) { return b.indexOf(w) >= 0; }).length;
+    var sc = n / Math.max(1, Math.min(a.length, b.length));
+    if (sc > score) { score = sc; best = x[0]; }
+  });
+  return score >= 0.6 ? best : '';
+}
+function lienCarteBase(r) { var b = (S.data.settings.boutiques || []).filter(function (x) { return x.nom === r.boutique; })[0]; return b && b.lienCarte ? b.lienCarte : ''; }
+function lienCarte(r) {
+  var base = lienCarteBase(r); if (!base) return '';
+  if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + (selarProduit(base, x.produit) || base); }).join('\n\n');
+  return selarProduit(base, r.produit) || base;
+}
+function estCarte(r) { var c = countryCode(r); return !!(lienCarteBase(r) && c && AFRIQUE.indexOf(c) < 0); }
 function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
 
 /* ---------- message ---------- */
