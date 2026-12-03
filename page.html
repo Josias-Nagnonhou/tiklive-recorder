@@ -307,13 +307,22 @@ function selarProduit(base, nom) {
     var sc = n / Math.max(1, Math.min(a.length, b.length));
     if (sc > score) { score = sc; best = x[0]; }
   });
-  return score >= 0.6 ? best : '';
+  return score >= 0.85 ? best : '';
 }
+var SELAR_PAR_ID = {
+  prd_cef2kf: 'https://selar.com/p4721649es', prd_dt5xaoey: 'https://selar.com/6gv61n3261',
+  prd_o9xgmo: 'https://selar.com/1363701066', prd_aqfbji: 'https://selar.com/0h134279l6',
+  prd_2bvhigyh: 'https://selar.com/1a9fc7z177', prd_sk3tmn6s: 'https://selar.com/3823yp96y6',
+  prd_uquagb: 'https://selar.com/5722965t96', prd_lj0gnv: 'https://selar.com/c21226qun9',
+  prd_ibbs7b: 'https://selar.com/t401kjp99o', prd_7l0dw4se: 'https://selar.com/411p907038',
+  prd_g9w842: 'https://selar.com/cz87x42613'
+};
+function lienSelar(base, x) { return SELAR_PAR_ID[x.produitId] || selarProduit(base, x.produit) || base; }
 function lienCarteBase(r) { var b = (S.data.settings.boutiques || []).filter(function (x) { return x.nom === r.boutique; })[0]; return b && b.lienCarte ? b.lienCarte : ''; }
 function lienCarte(r) {
   var base = lienCarteBase(r); if (!base) return '';
-  if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + (selarProduit(base, x.produit) || base); }).join('\n\n');
-  return selarProduit(base, r.produit) || base;
+  if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + lienSelar(base, x); }).join('\n\n');
+  return lienSelar(base, r);
 }
 function estCarte(r) { var c = countryCode(r); return !!(lienCarteBase(r) && c && AFRIQUE.indexOf(c) < 0); }
 function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
