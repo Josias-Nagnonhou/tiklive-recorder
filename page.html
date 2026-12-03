@@ -354,7 +354,7 @@ function merge(rows, kind) {
       var tot = 0, c = '';
       g.items.forEach(function (x) { tot += num(x.prix); c = c || cur(x.prix); });
       g.prix = fmt(tot) + (c ? ' ' + c : '');
-      g.lien = g.storeUrl || g.items[0].lien;
+      g.lien = g.items.map(function (x) { return '• ' + x.produit + ' :\n' + (x.lien || x.storeUrl || ''); }).join('\n\n');
     }
     S.view[g.cle] = g;
   });

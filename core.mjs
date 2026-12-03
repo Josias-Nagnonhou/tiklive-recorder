@@ -183,9 +183,13 @@ function resetRow(r, sale, boutique) {
 }
 
 function resolveLink(r, produits) {
-  if (r.lienPaiement) return r.lienPaiement;
+  // Toujours le lien précis du livre que la personne voulait (jamais la boutique entière)
   const p = produits.find(x => String(x.produitId) === String(r.produitId));
+  if (p && p.lienManuel) return p.lienManuel;
+  const base = String(r.storeUrl || '').replace(/\/+$/, '');
+  if (base && /^prd_/.test(String(r.produitId || ''))) return base + '/' + r.produitId + '/checkout';
   if (p && p.lien) return p.lien;
+  if (r.lienPaiement) return r.lienPaiement;
   return r.storeUrl || '';
 }
 
@@ -482,6 +486,7 @@ export function makeApi(db, origin) {
       const r = await db.prepare('SELECT data FROM rw_produits WHERE produitId = ?').bind(String(produitId)).first();
       const p = r ? JSON.parse(r.data) : { produitId: String(produitId), produit: '', boutique: '', lien: '' };
       p.lien = String(lien || '').trim().slice(0, 500);
+      p.lienManuel = p.lien;
       await saveProduit(db, p);
       return true;
     }
