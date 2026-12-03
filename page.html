@@ -315,16 +315,25 @@ var SELAR_PAR_ID = {
   prd_2bvhigyh: 'https://selar.com/1a9fc7z177', prd_sk3tmn6s: 'https://selar.com/3823yp96y6',
   prd_uquagb: 'https://selar.com/5722965t96', prd_lj0gnv: 'https://selar.com/c21226qun9',
   prd_ibbs7b: 'https://selar.com/t401kjp99o', prd_7l0dw4se: 'https://selar.com/411p907038',
-  prd_g9w842: 'https://selar.com/cz87x42613'
+  prd_g9w842: 'https://selar.com/cz87x42613',
+  // SPIRITAIX (livres masqués sur Selar, accessibles seulement par lien)
+  prd_stteiu: 'https://selar.com/d6115czp18', prd_7jd4vc: 'https://selar.com/6k61mz262j',
+  prd_zkqt1b: 'https://selar.com/k612x614v1', prd_ju1r1eiy: 'https://selar.com/i129377985',
+  prd_19uyth: 'https://selar.com/gg1997l40d', prd_8dkvq9: 'https://selar.com/b0m819p4f1',
+  prd_d32zes4u: 'https://selar.com/v2149j3197'
 };
-function lienSelar(base, x) { return SELAR_PAR_ID[x.produitId] || selarProduit(base, x.produit) || base; }
+function lienSelar(base, x) { return SELAR_PAR_ID[x.produitId] || (base ? (selarProduit(base, x.produit) || base) : ''); }
 function lienCarteBase(r) { var b = (S.data.settings.boutiques || []).filter(function (x) { return x.nom === r.boutique; })[0]; return b && b.lienCarte ? b.lienCarte : ''; }
 function lienCarte(r) {
-  var base = lienCarteBase(r); if (!base) return '';
-  if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + lienSelar(base, x); }).join('\n\n');
+  var base = lienCarteBase(r);
+  if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + (lienSelar(base, x) || x.lien || ''); }).join('\n\n');
   return lienSelar(base, r);
 }
-function estCarte(r) { var c = countryCode(r); return !!(lienCarteBase(r) && c && AFRIQUE.indexOf(c) < 0); }
+function estCarte(r) {
+  var c = countryCode(r); if (!c || AFRIQUE.indexOf(c) >= 0) return false;
+  if (lienCarteBase(r)) return true;
+  return (r.items || [r]).some(function (x) { return !!SELAR_PAR_ID[x.produitId]; });
+}
 function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
 
 /* ---------- message ---------- */
@@ -341,7 +350,8 @@ function template(r) {
     .replace(/\{salutation\}/g, sal)
     .replace(/\{prenom\}/g, prenom).replace(/\{produit\}/g, r.produit || '')
     .replace(/\{prix\}/g, r.prix || '').replace(/\{boutique\}/g, r.boutique || '')
-    .replace(/\{lien_carte\}/g, lienCarte(r) || lien).replace(/\{lien\}/g, lien).replace(/^\s*,\s*/, '');
+    .replace(/\{lien_carte\}/g, lienCarte(r) || lien).replace(/\{lien\}/g, lien).replace(/^\s*,\s*/, '')
+    .replace(carte && !lienCarteBase(r) ? / et tous nos autres livres/g : /$^/, '');
 }
 function waLink(r) {
   var msg = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
