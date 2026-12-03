@@ -187,7 +187,7 @@ function resolveLink(r, produits) {
   const p = produits.find(x => String(x.produitId) === String(r.produitId));
   if (p && p.lienManuel) return p.lienManuel;
   const base = String(r.storeUrl || '').replace(/\/+$/, '');
-  if (base && /^prd_/.test(String(r.produitId || ''))) return base + '/' + r.produitId + '/checkout';
+  if (base && /^prd_/.test(String(r.produitId || ''))) return base + '/' + r.produitId;
   if (p && p.lien) return p.lien;
   if (r.lienPaiement) return r.lienPaiement;
   return r.storeUrl || '';
