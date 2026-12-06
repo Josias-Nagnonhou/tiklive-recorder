@@ -32,6 +32,7 @@ log = logging.getLogger("tiklive")
 DATA_DIR = Path(os.environ.get("DATA_DIR", "./data")).resolve()
 REC_DIR = DATA_DIR / "recordings"
 STATE_FILE = DATA_DIR / "state.json"
+WATCH_ENABLED = os.environ.get("WATCH_ENABLED", "1") != "0"  # 0 = pas de surveillance en arrière-plan
 WATCH_INTERVAL = int(os.environ.get("WATCH_INTERVAL", "60"))  # secondes entre deux vérifications
 TIKTOK_COOKIE = os.environ.get("TIKTOK_COOKIE", "")  # optionnel: "sessionid=xxx" pour les lives restreints
 UA = (
@@ -746,7 +747,10 @@ def start_background():
     threading.Thread(target=log_drive_quota, daemon=True).start()
     threading.Thread(target=_backup_loop, daemon=True).start()
     recover_after_restart()
-    threading.Thread(target=_watch_loop, daemon=True).start()
+    if WATCH_ENABLED:
+        threading.Thread(target=_watch_loop, daemon=True).start()
+    else:
+        log.info("Surveillance automatique désactivée (WATCH_ENABLED=0) : le site reste accessible.")
     threading.Thread(target=_cleanup_loop, daemon=True).start()
     for u in {r["username"] for r in STATE["recordings"].values()}:
         A.ensure(u, TIKTOK_COOKIE)

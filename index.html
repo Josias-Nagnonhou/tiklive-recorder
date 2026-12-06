@@ -417,7 +417,9 @@ function render(s){
       }).join("") + '</div>';
 
   renderNotifs(s.notifications);
-  $("#disk").textContent = `Espace libre sur le serveur : ${fmtSize(s.disk.free)} · comptes vérifiés toutes les ${s.interval} s`;
+  $("#disk").textContent = s.watch_enabled === false
+    ? "Surveillance automatique en pause : les comptes ne sont plus vérifiés. Tes vidéos restent accessibles."
+    : `Espace libre sur le serveur : ${fmtSize(s.disk.free)} · comptes vérifiés toutes les ${s.interval} s`;
 }
 let NF_ALL = false;
 window.nfMore = () => { NF_ALL = !NF_ALL; refresh(); };
