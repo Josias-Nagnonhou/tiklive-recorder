@@ -11,6 +11,7 @@ const COLS = ['cle', 'saleId', 'type', 'boutique', 'storeUrl', 'client', 'prenom
 
 export const DEFAULT_SETTINGS = {
   boutiques: [],
+  paysMF: 'BJ,CI',
   delai1Min: 15,
   delai2H: 24,
   delai3H: 48,
@@ -442,6 +443,7 @@ export function makeApi(db, origin) {
       ['delai1Min', 'delai2H', 'delai3H', 'joursHistorique'].forEach(k => {
         if (incoming[k] !== undefined && incoming[k] !== '' && !isNaN(Number(incoming[k]))) s[k] = Math.max(0, Number(incoming[k]));
       });
+      if (typeof incoming.paysMF === 'string') s.paysMF = (incoming.paysMF.toUpperCase().match(/\b[A-Z]{2}\b/g) || []).join(',');
       ['msgAbandon', 'msgEchec', 'msgCarte', 'msg2', 'msg3'].forEach(k => {
         if (typeof incoming[k] === 'string' && incoming[k].trim()) s[k] = incoming[k].slice(0, 2000);
       });
@@ -480,6 +482,16 @@ export function makeApi(db, origin) {
       s.boutiques = s.boutiques.filter(b => b.nom !== nom);
       await saveSettings(db, s);
       return publicSettings(s);
+    },
+    async api_saveProductMF(pin, produitId, lien) {
+      await checkPin(db, pin);
+      lien = String(lien || '').trim().slice(0, 500);
+      if (lien && !/^https:\/\//.test(lien)) throw new Error('Le lien doit commencer par https://');
+      const r = await db.prepare('SELECT data FROM rw_produits WHERE produitId = ?').bind(String(produitId)).first();
+      const p = r ? JSON.parse(r.data) : { produitId: String(produitId), produit: '', boutique: '', lien: '' };
+      p.lienMF = lien;
+      await saveProduit(db, p);
+      return true;
     },
     async api_saveProductLink(pin, produitId, lien) {
       await checkPin(db, pin);

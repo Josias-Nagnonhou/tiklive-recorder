@@ -337,11 +337,18 @@ function estCarte(r) {
 function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
 
 /* ---------- message ---------- */
+function paysMF() { return String(S.data.settings.paysMF || '').toUpperCase().match(/[A-Z]{2}/g) || []; }
+function lienMFx(x, r) { var c = countryCode(r); if (!c || paysMF().indexOf(c) < 0) return ''; var p = (S.data.produits || []).filter(function (q) { return String(q.produitId) === String(x.produitId); })[0]; return p && p.lienMF ? p.lienMF : ''; }
+function estMF(r) { return (r.items || [r]).some(function (x) { return !!lienMFx(x, r); }); }
+function lienNormal(r) {
+  if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + (lienMFx(x, r) || x.lien || x.storeUrl || ''); }).join('\n\n');
+  return lienMFx(r, r) || r.lien || '';
+}
 function template(r) {
   var s = S.data.settings, e = Number(r.etape || 0);
   var carte = estCarte(r);
   var t = e === 0 ? (carte ? (s.msgCarte || s.msgEchec) : r.type === 'echec' ? s.msgEchec : s.msgAbandon) : (e === 1 ? s.msg2 : s.msg3);
-  var lien = carte ? lienCarte(r) : (r.lien || '');
+  var lien = carte ? lienCarte(r) : lienNormal(r);
   var prenom = (r.prenom || r.client || '').trim();
   prenom = prenom ? prenom.charAt(0).toUpperCase() + prenom.slice(1).toLowerCase() : '';
   var sal = salutation(r);
@@ -524,6 +531,7 @@ function card(r) {
     : r.etat === 'termine' ? '<span class="chip c-grey">Terminé</span>'
     : r.etat === 'sans_numero' ? '<span class="chip c-grey">Sans numéro</span>'
     : estCarte(r) ? '<span class="chip c-blue">Carte · Selar</span>'
+    : estMF(r) ? '<span class="chip c-blue">MoneyFusion</span>'
     : r.type === 'echec' ? '<span class="chip c-red">Échoué</span>' : '<span class="chip c-amber">Abandon</span>';
   var dots = '';
   for (var k = 0; k < 3; k++) dots += '<i class="' + (r.etat === 'recupere' ? 'x' : k < e ? 'd' : '') + '"></i>';
@@ -601,7 +609,10 @@ function renderSettings() {
   var prods = S.data.produits.map(function (p) {
     return '<div class="prow"><div class="nm">' + esc(p.produit || p.produitId) + '<small>' + esc(p.boutique || '') + '</small></div>' +
       '<input class="in" id="pl-' + esc(p.produitId) + '" value="' + esc(p.lien || '') + '" placeholder="https://…">' +
-      '<button class="ghost" onclick="saveLink(\'' + jsq(p.produitId) + '\')">Enregistrer</button></div>';
+      '<button class="ghost" onclick="saveLink(\'' + jsq(p.produitId) + '\')">Enregistrer</button>' +
+      '<div class="nm"><small>Lien MoneyFusion</small></div>' +
+      '<input class="in" id="mf-' + esc(p.produitId) + '" value="' + esc(p.lienMF || '') + '" placeholder="https://my.moneyfusion.net/…">' +
+      '<button class="ghost" onclick="saveMF(\'' + jsq(p.produitId) + '\')">Enregistrer</button></div>';
   }).join('') || '<div class="hint" style="margin:0">Tes livres apparaîtront ici après la première synchronisation.</div>';
 
   return '<div class="set">' +
@@ -612,6 +623,10 @@ function renderSettings() {
     '<button class="primary" id="addShop" onclick="addShop()">Connecter la boutique</button></div>' +
 
   '<div class="sec"><h3>Liens de tes livres</h3><div class="hint">C’est le lien envoyé au client. Sans lien, c’est la page d’accueil de ta boutique qui part.</div>' + prods + '</div>' +
+
+  '<div class="sec"><h3>MoneyFusion</h3><div class="hint">Pour les clients de ces pays, si le livre a un <b>lien MoneyFusion</b> (ci-dessus), c’est ce lien qui part dans la relance. Codes pays séparés par des virgules : BJ = Bénin, CI = Côte d’Ivoire, TG = Togo, SN = Sénégal, BF = Burkina Faso, CM = Cameroun…</div>' +
+    '<div class="f"><label for="paysMF">Pays MoneyFusion</label><input class="in" id="paysMF" value="' + esc(s.paysMF || '') + '" placeholder="BJ,CI"></div>' +
+    '<button class="primary" onclick="saveSettings(this)">Enregistrer</button></div>' +
 
   '<div class="sec"><h3>Rythme des relances</h3><div class="hint">La 1re relance attend un peu, pour laisser au client le temps de finir seul.</div>' +
     '<div class="g3"><div class="f"><label for="delai1Min">1re relance après (minutes)</label><input class="in" type="number" inputmode="numeric" id="delai1Min" value="' + esc(s.delai1Min) + '"></div>' +
@@ -646,12 +661,15 @@ function delShop(nom) {
   call('api_removeBoutique', S.pin, nom).then(function () { toast('Boutique retirée'); return load(); }).catch(function (e) { toast(errMsg(e)); });
 }
 function confirmBox(m) { try { return window.confirm(m); } catch (e) { return true; } }
+function saveMF(id) {
+  call('api_saveProductMF', S.pin, id, $('mf-' + id).value).then(function () { toast('Lien MoneyFusion enregistré'); return load(); }).catch(function (e) { toast(errMsg(e)); });
+}
 function saveLink(id) {
   call('api_saveProductLink', S.pin, id, $('pl-' + id).value).then(function () { toast('Lien enregistré'); return load(); }).catch(function (e) { toast(errMsg(e)); });
 }
 function saveSettings(btn) {
   var o = {};
-  ['delai1Min', 'delai2H', 'delai3H', 'msgAbandon', 'msgEchec', 'msgCarte', 'msg2', 'msg3'].forEach(function (k) { o[k] = $(k).value; });
+  ['delai1Min', 'delai2H', 'delai3H', 'msgAbandon', 'msgEchec', 'msgCarte', 'msg2', 'msg3', 'paysMF'].forEach(function (k) { if ($(k)) o[k] = $(k).value; });
   btn.disabled = true;
   call('api_saveSettings', S.pin, o).then(function () { btn.disabled = false; toast('Réglages enregistrés'); return load(); })
     .catch(function (e) { btn.disabled = false; toast(errMsg(e)); });
