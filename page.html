@@ -338,7 +338,56 @@ function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjo
 
 /* ---------- message ---------- */
 function paysMF() { return String(S.data.settings.paysMF || '').toUpperCase().match(/[A-Z]{2}/g) || []; }
-function lienMFx(x, r) { var c = countryCode(r); if (!c || paysMF().indexOf(c) < 0) return ''; var p = (S.data.produits || []).filter(function (q) { return String(q.produitId) === String(x.produitId); })[0]; return p && p.lienMF ? p.lienMF : ''; }
+// Tous les liens MoneyFusion du compte (reconnus par le titre du livre)
+var MF = 'https://my.moneyfusion.net/';
+var MF_CATALOGUE = [
+  ['6b152977ed5b29911f95ec0a', 'Le Grand Livre des Pactes Richesse Succès Gloire'],
+  ['6b152946ed5b29911f95e7d0', 'Interprétation des rêves selon la tradition africaine'],
+  ['6b152915ed5b29911f95e2b2', 'Les lois spirituelles cachées de la réussite de l amour et de la prospérité'],
+  ['6b1528c7ed5b29911f95da1c', 'ARCHIVES INTERDITES Les textes bibliques cachés que les Églises ne veulent pas'],
+  ['6b152894ed5b29911f95d3b2', 'RÉVÉLATION 5000 Codes secrets des Psaumes qui ont Transformé des Milliers de vies'],
+  ['6b03337d5017af9757005131', 'Héritage des Ancêtres recettes de santé et rituels spirituels'],
+  ['6b032fcc5017af9757ffc9af', 'Le Grand Passage le guide de prière pour préparer Noël'],
+  ['6abe6004b4f5ee1ecdf8a6c5', 'LES LOIS SECRÈTES Les codes spirituels interdits de l abondance'],
+  ['6abd84dcd0747588d238e683', 'PACK LIVRES SPIRITUELS'],
+  ['6a9d740b24ab494ab4c1b840', 'LIBERATION SPIRITUELLE'],
+  ['6a9835a2f6603d173ac1a7fe', 'L Art de Devenir Ancêtre au XXIe Siècle Planificateur spirituel'],
+  ['6a952b2fa7bdcfa620aa581d', 'Le Livre Noir des Interdits Spirituels Africains'],
+  ['6a8af587ff0cbef4d3ef2218', 'Collection Spirituelle Oubliée qui a Transformé des Milliers de Vies en Silence'],
+  ['6a875c2a4aae6889316f1241', 'ARCHIVES SECRETES'],
+  ['6a1c467a1f49a94e825a738e', 'Brisé Puis Libéré Le Protocole de Délivrance en 21 Jours'],
+  ['69f5ded4dc695703ac595afd', 'Les Codes Interdits de l Éveil Les clés spirituelles'],
+  ['69b80855b5c9c7e559675992', 'Codex des Guérisseurs Plus de 5000 remèdes traditionnels'],
+  ['69944b26720a7f15e8b296b6', 'Manuscrits Cachés du Vodoun Livres Secrets sur le Fa'],
+  ['697df1d3869cdbb310ee888d', 'Archives Tantriques Livres Secrets sur la Sexualité Sacrée']
+];
+var MF_PAR_ID = {
+  prd_mnl4ra: '6b152946ed5b29911f95e7d0', prd_e3a0c0: '69944b26720a7f15e8b296b6',
+  prd_19uyth: '6abe6004b4f5ee1ecdf8a6c5', prd_lj0gnv: '6abe6004b4f5ee1ecdf8a6c5',
+  prd_o9xgmo: '6b152894ed5b29911f95d3b2', prd_stteiu: '6b152894ed5b29911f95d3b2',
+  prd_wxep1v: '69b80855b5c9c7e559675992', prd_d32zes4u: '6b152915ed5b29911f95e2b2',
+  prd_ukbkrqlq: '6a952b2fa7bdcfa620aa581d', prd_zkqt1b: '69f5ded4dc695703ac595afd',
+  prd_3pp0hq: '697df1d3869cdbb310ee888d', prd_8dkvq9: '6b1528c7ed5b29911f95da1c',
+  prd_7jd4vc: '6a875c2a4aae6889316f1241', prd_dt5xaoey: '6a1c467a1f49a94e825a738e',
+  prd_2bvhigyh: '6b032fcc5017af9757ffc9af', prd_ju1r1eiy: '6b03337d5017af9757005131'
+};
+function mfParTitre(nom) {
+  if (!nom) return '';
+  var a = mots(nom), best = '', score = 0;
+  MF_CATALOGUE.forEach(function (x) {
+    var b = mots(x[1]); var n = a.filter(function (w) { return b.indexOf(w) >= 0; }).length;
+    var sc = n / Math.max(1, Math.min(a.length, b.length));
+    if (sc > score) { score = sc; best = x[0]; }
+  });
+  return score >= 0.85 ? MF + best : '';
+}
+function lienMFproduit(x) {
+  var p = (S.data.produits || []).filter(function (q) { return String(q.produitId) === String(x.produitId); })[0];
+  if (p && p.lienMF) return p.lienMF;
+  if (MF_PAR_ID[x.produitId]) return MF + MF_PAR_ID[x.produitId];
+  return mfParTitre(x.produit || (p && p.produit));
+}
+function lienMFx(x, r) { var c = countryCode(r); if (!c || paysMF().indexOf(c) < 0) return ''; return lienMFproduit(x); }
 function estMF(r) { return (r.items || [r]).some(function (x) { return !!lienMFx(x, r); }); }
 function lienNormal(r) {
   if (r.items && r.items.length > 1) return r.items.map(function (x) { return '• ' + x.produit + ' :\n' + (lienMFx(x, r) || x.lien || x.storeUrl || ''); }).join('\n\n');
