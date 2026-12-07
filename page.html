@@ -320,7 +320,11 @@ var SELAR_PAR_ID = {
   prd_stteiu: 'https://selar.com/d6115czp18', prd_7jd4vc: 'https://selar.com/6k61mz262j',
   prd_zkqt1b: 'https://selar.com/k612x614v1', prd_ju1r1eiy: 'https://selar.com/i129377985',
   prd_19uyth: 'https://selar.com/gg1997l40d', prd_8dkvq9: 'https://selar.com/b0m819p4f1',
-  prd_d32zes4u: 'https://selar.com/v2149j3197'
+  prd_d32zes4u: 'https://selar.com/v2149j3197',
+  prd_wxep1v: 'https://selar.com/z6ya7167f6', prd_zd14j1gx: 'https://selar.com/674i69t9gk',
+  prd_ukbkrqlq: 'https://selar.com/334ip72k16', prd_pnykut: 'https://selar.com/6656666o66',
+  prd_3pp0hq: 'https://selar.com/4186z7396x', prd_mnl4ra: 'https://selar.com/379w686o17',
+  prd_e3a0c0: 'https://selar.com/v65867cu42'
 };
 function lienSelar(base, x) { return SELAR_PAR_ID[x.produitId] || (base ? (selarProduit(base, x.produit) || base) : ''); }
 function lienCarteBase(r) { var b = (S.data.settings.boutiques || []).filter(function (x) { return x.nom === r.boutique; })[0]; return b && b.lienCarte ? b.lienCarte : ''; }
