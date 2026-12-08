@@ -275,8 +275,9 @@ export async function syncAll(db) {
           }
           if (row) {
             if (!row.boutique) { row.boutique = b.nom; changed.add(k); }
-            if ((row.etat === 'termine' || row.etat === 'recupere' || row.etat === 'achete_seul') &&
-                t > (Date.parse(row.recupereLe || row.dernierEnvoi || row.detecteLe) || 0) + 3600000) {
+            // Nouvelle tentative (plus d'1 h après la dernière) : le client remonte en haut, comme un nouveau
+            const dernier = Math.max(Date.parse(row.detecteLe) || 0, Date.parse(row.dernierEnvoi) || 0, Date.parse(row.recupereLe) || 0);
+            if (t > dernier + 3600000) {
               resetRow(row, sale, b.nom); nouveaux++; changed.add(k);
             }
             continue;
@@ -345,7 +346,15 @@ export async function handlePulse(db, body, boutiqueNom) {
   const checkoutUrl = (d.checkout && d.checkout.url) || (body.checkout && body.checkout.url) || '';
   const type = (evt.indexOf('fail') >= 0 || status === 'failed') ? 'echec' : 'abandon';
   if (row) {
-    if (checkoutUrl) { row.lienPaiement = checkoutUrl; await saveRow(db, row); }
+    const t = Date.parse(sale.created_at) || Date.now();
+    const dernier = Math.max(Date.parse(row.detecteLe) || 0, Date.parse(row.dernierEnvoi) || 0, Date.parse(row.recupereLe) || 0);
+    if (t > dernier + 3600000) {
+      row.type = type; row.detecteLe = sale.created_at || nowIso; row.etape = 0; row.dernierEnvoi = '';
+      row.recupereLe = ''; row.montantRecupere = ''; row.etat = row.telephone ? 'actif' : 'sans_numero';
+      row.prix = amountText(sale.amount) || row.prix;
+    }
+    if (checkoutUrl) row.lienPaiement = checkoutUrl;
+    await saveRow(db, row);
     return;
   }
   const r = blankRow();
