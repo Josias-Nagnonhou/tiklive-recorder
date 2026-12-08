@@ -477,13 +477,14 @@ function groups() {
   var g = { due: [], wait: [], won: [], arch: [] };
   S.data.relances.forEach(function (r) {
     if (S.shop && r.boutique !== S.shop) return;
-    if (r.etat === 'actif') (r.aRelancer ? g.due : g.wait).push(r);
+    // Accueil = seulement les clients jamais relancés. Après la 1re relance, ils restent dans « Programmées ».
+    if (r.etat === 'actif') (r.aRelancer && Number(r.etape || 0) === 0 ? g.due : g.wait).push(r);
     else if (r.etat === 'recupere' || r.etat === 'achete_seul') g.won.push(r);
     else g.arch.push(r);
   });
   g.due = merge(g.due, 'due'); g.wait = merge(g.wait, 'wait');
   g.due.sort(function (a, b) { return Date.parse(b.detecteLe) - Date.parse(a.detecteLe); });
-  g.wait.sort(function (a, b) { return (a.du || 0) - (b.du || 0); });
+  g.wait.sort(function (a, b) { return ((b.aRelancer ? 1 : 0) - (a.aRelancer ? 1 : 0)) || ((a.du || 0) - (b.du || 0)); });
   g.won.sort(function (a, b) { return Date.parse(b.recupereLe) - Date.parse(a.recupereLe); });
   g.arch.sort(function (a, b) { return Date.parse(b.detecteLe) - Date.parse(a.detecteLe); });
   return g;
@@ -589,7 +590,7 @@ function card(r) {
   var dots = '';
   for (var k = 0; k < 3; k++) dots += '<i class="' + (r.etat === 'recupere' ? 'x' : k < e ? 'd' : '') + '"></i>';
   var right = r.etat === 'actif'
-    ? (r.aRelancer ? '<span class="due">Relance ' + (e + 1) + ' à envoyer</span>' : 'Relance ' + (e + 1) + ' ' + inTime(r.du))
+    ? (r.aRelancer ? '<span class="due">' + (e > 0 ? 'Prêt à relancer · relance ' + (e + 1) : 'Relance ' + (e + 1) + ' à envoyer') + '</span>' : 'Relance ' + (e + 1) + ' ' + inTime(r.du))
     : (r.etat === 'recupere' || r.etat === 'achete_seul') ? 'Payé ' + ago(r.recupereLe) + (r.montantRecupere ? ' · ' + esc(price(r.montantRecupere)) : '')
     : e + ' relance' + (e > 1 ? 's' : '') + ' envoyée' + (e > 1 ? 's' : '');
 
