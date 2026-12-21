@@ -111,8 +111,13 @@
   .msg textarea{width:100%;min-height:170px;background:var(--sunk);border:1px solid transparent;border-radius:var(--r-sm);padding:12px 14px;font-size:14px;line-height:1.55;resize:vertical;outline:none}
   .msg textarea:focus{border-color:var(--line2);background:#fff}
   .act{display:flex;gap:6px}
-  .act .sq{width:40px;height:46px}
+  .act .sq{width:40px;height:42px;border-radius:12px}
   .act .go{gap:7px;font-size:14px}
+  .go.biz{background:#0E5E4A}
+  .go.biz:hover{background:#0B4C3C}
+  .act .ghost{flex:1;justify-content:center;height:42px;padding:0 8px;min-width:0;gap:6px;cursor:pointer;background:transparent}
+  .ghost.on{color:var(--green-ink);border-color:var(--green-ink)}
+  .ghost.hl{background:var(--ink);color:#fff;border-color:var(--ink)}
   .go{flex:1;min-width:0;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:9px;height:46px;border-radius:14px;background:var(--ink);color:#fff;font-weight:500;font-size:14.5px;text-decoration:none;transition:transform .12s,background .15s}
   .go:hover{background:#1F241D}
   .go:active{transform:scale(.98)}
@@ -212,7 +217,7 @@ var IC = {
 function ic(n) { return '<svg class="i" viewBox="0 0 24 24">' + IC[n] + '</svg>'; }
 var WA = '<svg viewBox="0 0 24 24"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1s-.5-.1-.7.1-.8 1-.9 1.2-.3.2-.6.1a8.2 8.2 0 0 1-4.1-3.6c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.1 1.1 0 0 0-.8.4 3.4 3.4 0 0 0-1 2.5 5.9 5.9 0 0 0 1.2 3.1 13.4 13.4 0 0 0 5.2 4.6c1.9.8 2.7.9 3.6.7a3.1 3.1 0 0 0 2-1.4 2.5 2.5 0 0 0 .2-1.4c-.1-.1-.3-.2-.6-.4zM12 21.8a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.9 17.8L.2 24l6.3-1.7a11.8 11.8 0 0 0 5.6 1.4A11.8 11.8 0 0 0 20.4 3.6z"/></svg>';
 var TINTS = [['#E8F6EC','#0E7A37'],['#FBF3E2','#8A5A12'],['#EAF1FB','#1E4F8F'],['#F6EAF1','#8C2E5E'],['#EFEBFA','#4B3A8F'],['#E6F4F3','#1D6B66']];
-var S = { pin: '', tab: 'due', shop: '', data: null, busy: false, open: {}, edits: {} };
+var S = { pin: '', tab: 'due', shop: '', data: null, busy: false, open: {}, edits: {}, copied: {} };
 
 /* ---------- appels serveur ---------- */
 function call(fn) {
@@ -416,9 +421,19 @@ function template(r) {
     .replace(/\{lien_carte\}/g, lienCarte(r) || lien).replace(/\{lien\}/g, lien).replace(/^\s*,\s*/, '')
     .replace(carte ? / et tous nos autres livres/g : /$^/, '');
 }
-function waLink(r) {
+var ANDROID = /android/i.test(navigator.userAgent), IOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+function TGT(mode) { return (ANDROID || (IOS && mode !== 'biz')) ? '' : ' target="_blank"'; }
+function waLink(r, mode) {
   var msg = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
-  return 'https://api.whatsapp.com/send?phone=' + r.telephone + '&text=' + encodeURIComponent(msg);
+  var web = 'https://api.whatsapp.com/send?phone=' + r.telephone + '&text=' + encodeURIComponent(msg);
+  if (ANDROID) {
+    // Ouvre précisément WhatsApp ou WhatsApp Business sur Android
+    return 'intent://send/?phone=' + r.telephone + '&text=' + encodeURIComponent(msg) +
+      '#Intent;scheme=whatsapp;package=' + (mode === 'biz' ? 'com.whatsapp.w4b' : 'com.whatsapp') +
+      ';S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  }
+  if (IOS && mode !== 'biz') return 'whatsapp://send?phone=' + r.telephone + '&text=' + encodeURIComponent(msg);
+  return web;
 }
 
 /* ---------- temps & nombres ---------- */
@@ -611,10 +626,14 @@ function card(r) {
     var txt = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
     h += '<div class="msg ' + (S.open[r.cle] ? 'open' : '') + '"><textarea oninput="S.edits[\'' + q + '\']=this.value;refreshLink(\'' + q + '\')">' + esc(txt) + '</textarea></div>' +
       '<div class="act">' +
-        '<a class="go" id="wa-' + esc(r.cle) + '" target="_blank" rel="noopener" href="' + esc(waLink(r)) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>Relancer</a>' +
-        '<button class="sq" title="Copier le message (pour l’envoyer vous-même sur WhatsApp)" onclick="copyMsg(\'' + q + '\')">' + ic('copy') + '</button>' +
+        '<a class="go" id="wa-' + esc(r.cle) + '"' + TGT('wa') + ' rel="noopener" href="' + esc(waLink(r, 'wa')) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>WhatsApp</a>' +
+        '<a class="go biz" id="wb-' + esc(r.cle) + '"' + TGT('biz') + ' rel="noopener" href="' + esc(waLink(r, 'biz')) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>Business</a>' +
+      '</div>' +
+      '<div class="act">' +
+        '<button class="ghost' + (S.copied[r.cle] ? ' on' : '') + '" title="Copier le message pour l’envoyer vous-même" onclick="copyMsg(\'' + q + '\')">' + ic('copy') + (S.copied[r.cle] ? 'Copié' : 'Copier') + '</button>' +
+        '<button class="ghost' + (S.copied[r.cle] ? ' hl' : '') + '" title="Je l’ai envoyé : la relance est faite" onclick="sent(\'' + q + '\')">' + ic('check') + 'Envoyé</button>' +
         '<button class="sq" title="Voir ou modifier le message" onclick="toggleMsg(\'' + q + '\')">' + ic('pen') + '</button>' +
-        '<button class="sq" title="Il a payé" onclick="setEtat(\'' + q + '\',\'recupere\')">' + ic('check') + '</button>' +
+        '<button class="sq" title="Il a payé" onclick="setEtat(\'' + q + '\',\'recupere\')">' + ic('coins') + '</button>' +
         '<button class="sq" title="Ne plus relancer" onclick="setEtat(\'' + q + '\',\'ignore\')">' + ic('x') + '</button>' +
       '</div>';
   } else if (r.etat === 'ignore' || r.etat === 'termine') {
@@ -629,7 +648,7 @@ function find(cle) { return S.view[cle] || S.data.relances.filter(function (r) {
 function keysOf(cle) { var r = S.view[cle]; return r && r.cles ? r.cles : [cle]; }
 function each(fn, cle) { var a = Array.prototype.slice.call(arguments, 2); return Promise.all(keysOf(cle).map(function (k) { return call.apply(null, [fn, S.pin, k].concat(a)); })); }
 function toggleMsg(cle) { S.open[cle] = !S.open[cle]; render(); }
-function refreshLink(cle) { var a = $('wa-' + cle), r = find(cle); if (a && r) a.href = waLink(r); }
+function refreshLink(cle) { var r = find(cle); if (!r) return; var a = $('wa-' + cle), b = $('wb-' + cle); if (a) a.href = waLink(r, 'wa'); if (b) b.href = waLink(r, 'biz'); }
 
 /* ---------- actions ---------- */
 function sent(cle) {
@@ -638,7 +657,7 @@ function sent(cle) {
   var n = Number(r.etape || 0) + 1;
   r.etape = n; r.dernierEnvoi = new Date().toISOString(); r.aRelancer = false;
   if (n >= 3) r.etat = 'termine';
-  delete S.edits[cle]; delete S.open[cle];
+  delete S.edits[cle]; delete S.open[cle]; delete S.copied[cle];
   setTimeout(render, 400);
   toast('Relance ' + n + ' envoyée à ' + esc(r.prenom || r.client) + ' <a onclick="undo(\'' + jsq(cle) + '\')">Annuler</a>', 6000);
   each('api_markSent', cle).then(function () { return load(); }).catch(function (e) { toast(errMsg(e)); });
@@ -647,22 +666,21 @@ function copyMsg(cle) {
   var r = find(cle); if (!r) return;
   var txt = S.edits[cle] !== undefined ? S.edits[cle] : template(r);
   function done() {
-    var n = Number(r.etape || 0) + 1;
-    r.etape = n; r.dernierEnvoi = new Date().toISOString(); r.aRelancer = false;
-    if (n >= 3) r.etat = 'termine';
-    delete S.edits[cle]; delete S.open[cle];
-    setTimeout(render, 400);
-    toast('Message copié pour ' + esc(r.prenom || r.client) + ' (' + esc(fmtPhone(r.telephone)) + '). Collez-le dans WhatsApp. <a onclick="undo(\'' + jsq(cle) + '\')">Annuler</a>', 8000);
-    each('api_markSent', cle).then(function () { return load(); }).catch(function (e) { toast(errMsg(e)); });
+    S.copied[cle] = true; render();
+    toast('Message copié pour ' + esc(r.prenom || r.client) + ' · ' + esc(fmtPhone(r.telephone)) + ' <a onclick="copyNum(\'' + jsq(cle) + '\')">Copier le numéro</a><br>Une fois envoyé, cliquez sur « Envoyé ».', 9000);
   }
+  copyText(txt, done, function () { toast('Impossible de copier. Ouvrez le message (crayon) et copiez-le à la main.'); });
+}
+function copyNum(cle) { var r = find(cle); if (r) copyText('+' + r.telephone, function () { toast('Numéro copié : ' + esc(fmtPhone(r.telephone))); }, function () {}); }
+function copyText(txt, ok, ko) {
   function fallback() {
     var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.focus(); ta.select();
-    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    var res = false; try { res = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
-    if (ok) done(); else toast('Impossible de copier. Ouvrez le message (crayon) et copiez-le à la main.');
+    res ? ok() : ko();
   }
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback();
 }
 function undo(cle) { each('api_undoSent', cle).then(function () { toast('Relance annulée'); return load(); }).catch(function (e) { toast(errMsg(e)); }); }
 function setEtat(cle, etat) {
