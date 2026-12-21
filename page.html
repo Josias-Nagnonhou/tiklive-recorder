@@ -331,7 +331,8 @@ var SELAR_PAR_ID = {
   prd_wxep1v: 'https://selar.com/z6ya7167f6', prd_zd14j1gx: 'https://selar.com/674i69t9gk',
   prd_ukbkrqlq: 'https://selar.com/334ip72k16', prd_pnykut: 'https://selar.com/6656666o66',
   prd_3pp0hq: 'https://selar.com/4186z7396x', prd_mnl4ra: 'https://selar.com/379w686o17',
-  prd_e3a0c0: 'https://selar.com/v65867cu42'
+  prd_e3a0c0: 'https://selar.com/v65867cu42',
+  prd_us051hob: 'https://selar.com/192j272725'
 };
 // Lien Selar du livre précis uniquement (la boutique Selar n'affiche plus les livres Powerful Faith)
 function lienSelar(base, x) { return SELAR_PAR_ID[x.produitId] || (base ? selarProduit(base, x.produit) : ''); }
@@ -623,6 +624,8 @@ function card(r) {
 
   if (r.etat === 'actif') {
     if (!r.lien && !estCarte(r)) h += '<div class="note">Ajoute le lien de ce livre dans les réglages pour qu’il parte dans le message.</div>';
+    var cc = countryCode(r);
+    if (cc && AFRIQUE.indexOf(cc) < 0 && !estCarte(r)) h += '<div class="note">⚠️ Client hors d’Afrique, mais ce livre n’est pas encore sur Selar : le message contient le lien Chariow, où la carte peut échouer. Demandez à Claude de mettre ce livre sur Selar.</div>';
     var txt = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
     h += '<div class="msg ' + (S.open[r.cle] ? 'open' : '') + '"><textarea oninput="S.edits[\'' + q + '\']=this.value;refreshLink(\'' + q + '\')">' + esc(txt) + '</textarea></div>' +
       '<div class="act">' +
