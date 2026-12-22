@@ -482,8 +482,8 @@ function emailGo(cle) {
   try {
     var item = new ClipboardItem({ 'text/html': new Blob([mailHtml(txt)], { type: 'text/html' }), 'text/plain': new Blob([txt], { type: 'text/plain' }) });
     navigator.clipboard.write([item]).then(function () {
-      toast('Message copié avec les liens cliquables. Dans l’email, appuyez longuement dans le texte puis « Coller ». Une fois envoyé, cliquez sur « Envoyé ».', 12000);
-      open(false);
+      toast('Email prêt avec le message et les liens. Une fois envoyé, revenez cliquer sur « Envoyé ».', 9000);
+      open(true);
     }, function () { open(true); });
   } catch (e) { open(true); }
 }
