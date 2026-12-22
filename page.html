@@ -121,6 +121,24 @@
   .act .go{gap:7px;font-size:14px}
   .act .go{padding:0 6px;font-size:13px;gap:6px}
   button.go{border:0;cursor:pointer;font-family:inherit}
+  .sendrow{display:flex;gap:8px}
+  .send{position:relative;height:46px;min-width:0;border-radius:13px;border:1px solid transparent;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;flex:1 1 0;font-family:inherit;font-weight:600;font-size:13.5px;line-height:1;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,transform .1s,box-shadow .15s}
+  .send:active{transform:scale(.97)}
+  .send .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .send .ico{position:relative;flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff}
+  .send .ico svg{width:14px;height:14px;fill:#fff}
+  .send .ico .i{width:14px;height:14px;fill:none;stroke:#fff;opacity:1}
+  .send .ico i{position:absolute;right:-4px;bottom:-4px;width:13px;height:13px;border-radius:50%;background:#fff;color:#0B6E55;font-family:inherit;font-weight:800;font-size:8.5px;line-height:13px;font-style:normal;text-align:center;box-shadow:0 0 0 1.5px currentColor}
+  .send.wa{background:#EAF8EF;color:#13703A}
+  .send.wa .ico{background:#25D366}
+  .send.wa:hover{background:#DDF4E6;border-color:#BCE8CC}
+  .send.biz{background:#E8F3F0;color:#0B5C49}
+  .send.biz .ico{background:#0B6E55}
+  .send.biz:hover{background:#DAEDE7;border-color:#B5DACF}
+  .send.mail{background:#FDEEEC;color:#A3261C}
+  .send.mail .ico{background:#E5483B}
+  .send.mail:hover{background:#FBE1DE;border-color:#F4C2BC}
+
   .go.mail{background:#B3261E}
   .go.mail:hover{background:#951F19}
   .go.mail .wa{background:#fff;color:#B3261E}
@@ -437,12 +455,8 @@ function template(r) {
     .replace(carte ? / et tous nos autres livres/g : /$^/, '');
 }
 function mailSubject(r) {
-  var multi = r.items && r.items.length > 1;
-  var titre = multi ? 'vos livres' : '« ' + String(r.produit || 'votre livre').replace(/\s+/g, ' ').trim() + ' »';
-  if (Number(r.etape || 0) > 0) return 'Rappel : ' + titre + (multi ? ' vous attendent' : ' vous attend');
-  if (estCarte(r)) return titre.charAt(0).toUpperCase() + titre.slice(1) + ' : payez facilement par carte';
-  if (r.type === 'echec') return 'Votre paiement pour ' + titre + ' n’est pas passé';
-  return (multi ? 'Vos livres vous attendent' : 'Votre livre ' + titre + ' vous attend');
+  var items = (r.items && r.items.length > 1) ? r.items : [r];
+  return items.map(function (x) { return String(x.produit || '').replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' · ');
 }
 function mailBody(r) { return (S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r)) + '\n\nL’équipe ' + (r.boutique || ''); }
 function mailHtml(txt) {
@@ -682,10 +696,10 @@ function card(r) {
     if (cc && AFRIQUE.indexOf(cc) < 0 && !estCarte(r)) h += '<div class="note">⚠️ Client hors d’Afrique, mais ce livre n’est pas encore sur Selar : le message contient le lien Chariow, où la carte peut échouer. Demandez à Claude de mettre ce livre sur Selar.</div>';
     var txt = S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r);
     h += '<div class="msg ' + (S.open[r.cle] ? 'open' : '') + '"><textarea oninput="S.edits[\'' + q + '\']=this.value;refreshLink(\'' + q + '\')">' + esc(txt) + '</textarea></div>' +
-      '<div class="act">' +
-        '<a class="go" id="wa-' + esc(r.cle) + '"' + TGT('wa') + ' rel="noopener" href="' + esc(waLink(r, 'wa')) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>WhatsApp</a>' +
-        '<a class="go biz" id="wb-' + esc(r.cle) + '"' + TGT('biz') + ' rel="noopener" href="' + esc(waLink(r, 'biz')) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>Business</a>' +
-        (r.email ? '<button class="go mail" onclick="emailGo(\'' + q + '\')"><span class="wa">' + ic('mail') + '</span>Email</button>' : '') +
+      '<div class="act sendrow">' +
+        '<a class="send wa" id="wa-' + esc(r.cle) + '"' + TGT('wa') + ' rel="noopener" href="' + esc(waLink(r, 'wa')) + '" onclick="sent(\'' + q + '\')"><span class="ico">' + WA + '</span><span class="lb">WhatsApp</span></a>' +
+        '<a class="send biz" id="wb-' + esc(r.cle) + '"' + TGT('biz') + ' rel="noopener" href="' + esc(waLink(r, 'biz')) + '" onclick="sent(\'' + q + '\')"><span class="ico">' + WA + '<i>B</i></span><span class="lb">Business</span></a>' +
+        (r.email ? '<button class="send mail" onclick="emailGo(\'' + q + '\')"><span class="ico">' + ic('mail') + '</span><span class="lb">Email</span></button>' : '') +
       '</div>' +
       '<div class="act">' +
         '<button class="ghost' + (S.copied[r.cle] ? ' on' : '') + '" title="Copier le message pour l’envoyer vous-même" onclick="copyMsg(\'' + q + '\')">' + ic('copy') + (S.copied[r.cle] ? 'Copié' : 'Copier') + '</button>' +
