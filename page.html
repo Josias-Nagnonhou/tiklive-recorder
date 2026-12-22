@@ -119,6 +119,11 @@
   .act{display:flex;gap:6px}
   .act .sq{width:40px;height:42px;border-radius:12px}
   .act .go{gap:7px;font-size:14px}
+  .act .go{padding:0 6px;font-size:13px;gap:6px}
+  .go.mail{background:#B3261E}
+  .go.mail:hover{background:#951F19}
+  .go.mail .wa{background:#fff;color:#B3261E}
+  .go.mail .wa .i{width:12px;height:12px}
   .go.biz{background:#0E5E4A}
   .go.biz:hover{background:#0B4C3C}
   .act .ghost{flex:1;justify-content:center;height:42px;padding:0 8px;min-width:0;gap:6px;cursor:pointer;background:transparent}
@@ -430,6 +435,20 @@ function template(r) {
     .replace(/\{lien_carte\}/g, lienCarte(r) || lien).replace(/\{lien\}/g, lien).replace(/^\s*,\s*/, '')
     .replace(carte ? / et tous nos autres livres/g : /$^/, '');
 }
+function mailSubject(r) {
+  var multi = r.items && r.items.length > 1;
+  var titre = multi ? 'vos livres' : '« ' + String(r.produit || 'votre livre').replace(/\s+/g, ' ').trim() + ' »';
+  if (Number(r.etape || 0) > 0) return 'Rappel : ' + titre + (multi ? ' vous attendent' : ' vous attend');
+  if (estCarte(r)) return titre.charAt(0).toUpperCase() + titre.slice(1) + ' : payez facilement par carte';
+  if (r.type === 'echec') return 'Votre paiement pour ' + titre + ' n’est pas passé';
+  return (multi ? 'Vos livres vous attendent' : 'Votre livre ' + titre + ' vous attend');
+}
+function mailLink(r) {
+  var body = (S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r)) + '\n\nL’équipe ' + (r.boutique || '');
+  var su = mailSubject(r);
+  if (ANDROID || IOS) return 'mailto:' + encodeURIComponent(r.email) + '?subject=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(body);
+  return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(r.email) + '&su=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(body);
+}
 var ANDROID = /android/i.test(navigator.userAgent), IOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 function TGT(mode) { return (ANDROID || (IOS && mode !== 'biz')) ? '' : ' target="_blank"'; }
 function waLink(r, mode) {
@@ -643,6 +662,7 @@ function card(r) {
       '<div class="act">' +
         '<a class="go" id="wa-' + esc(r.cle) + '"' + TGT('wa') + ' rel="noopener" href="' + esc(waLink(r, 'wa')) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>WhatsApp</a>' +
         '<a class="go biz" id="wb-' + esc(r.cle) + '"' + TGT('biz') + ' rel="noopener" href="' + esc(waLink(r, 'biz')) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + WA + '</span>Business</a>' +
+        (r.email ? '<a class="go mail" id="em-' + esc(r.cle) + '"' + ((ANDROID || IOS) ? '' : ' target="_blank"') + ' rel="noopener" href="' + esc(mailLink(r)) + '" onclick="sent(\'' + q + '\')"><span class="wa">' + ic('mail') + '</span>Email</a>' : '') +
       '</div>' +
       '<div class="act">' +
         '<button class="ghost' + (S.copied[r.cle] ? ' on' : '') + '" title="Copier le message pour l’envoyer vous-même" onclick="copyMsg(\'' + q + '\')">' + ic('copy') + (S.copied[r.cle] ? 'Copié' : 'Copier') + '</button>' +
@@ -663,7 +683,7 @@ function find(cle) { return S.view[cle] || S.data.relances.filter(function (r) {
 function keysOf(cle) { var r = S.view[cle]; return r && r.cles ? r.cles : [cle]; }
 function each(fn, cle) { var a = Array.prototype.slice.call(arguments, 2); return Promise.all(keysOf(cle).map(function (k) { return call.apply(null, [fn, S.pin, k].concat(a)); })); }
 function toggleMsg(cle) { S.open[cle] = !S.open[cle]; render(); }
-function refreshLink(cle) { var r = find(cle); if (!r) return; var a = $('wa-' + cle), b = $('wb-' + cle); if (a) a.href = waLink(r, 'wa'); if (b) b.href = waLink(r, 'biz'); }
+function refreshLink(cle) { var r = find(cle); if (!r) return; var a = $('wa-' + cle), b = $('wb-' + cle); if (a) a.href = waLink(r, 'wa'); if (b) b.href = waLink(r, 'biz'); var m = $('em-' + cle); if (m) m.href = mailLink(r); }
 
 /* ---------- actions ---------- */
 function sent(cle) {
