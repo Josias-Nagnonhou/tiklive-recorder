@@ -11,7 +11,7 @@ const COLS = ['cle', 'saleId', 'type', 'boutique', 'storeUrl', 'client', 'prenom
 
 export const DEFAULT_SETTINGS = {
   boutiques: [],
-  paysMF: 'BJ,CI',
+  paysMF: 'BJ,CI,TG,SN',
   delai1Min: 15,
   delai2H: 24,
   delai3H: 48,

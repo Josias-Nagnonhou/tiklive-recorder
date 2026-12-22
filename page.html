@@ -382,7 +382,12 @@ function estCarte(r) {
 function salutation(r) { var h = clientHour(r); return h >= 5 && h < 12 ? 'Bonjour' : h >= 12 && h < 18 ? 'Bon après-midi' : 'Bonsoir'; }
 
 /* ---------- message ---------- */
-function paysMF() { return String(S.data.settings.paysMF || '').toUpperCase().match(/[A-Z]{2}/g) || []; }
+function paysMF() {
+  // Bénin, Côte d'Ivoire, Togo et Sénégal reçoivent toujours le lien MoneyFusion
+  var l = String(S.data.settings.paysMF || '').toUpperCase().match(/[A-Z]{2}/g) || [];
+  ['BJ', 'CI', 'TG', 'SN'].forEach(function (c) { if (l.indexOf(c) < 0) l.push(c); });
+  return l;
+}
 // Tous les liens MoneyFusion du compte (reconnus par le titre du livre)
 var MF = 'https://my.moneyfusion.net/';
 var MF_CATALOGUE = [
@@ -796,7 +801,7 @@ function renderSettings() {
   '<div class="sec"><h3>Liens de tes livres</h3><div class="hint">C’est le lien envoyé au client. Sans lien, c’est la page d’accueil de ta boutique qui part.</div>' + prods + '</div>' +
 
   '<div class="sec"><h3>MoneyFusion</h3><div class="hint">Pour les clients de ces pays, si le livre a un <b>lien MoneyFusion</b> (ci-dessus), c’est ce lien qui part dans la relance. Codes pays séparés par des virgules : BJ = Bénin, CI = Côte d’Ivoire, TG = Togo, SN = Sénégal, BF = Burkina Faso, CM = Cameroun…</div>' +
-    '<div class="f"><label for="paysMF">Pays MoneyFusion</label><input class="in" id="paysMF" value="' + esc(s.paysMF || '') + '" placeholder="BJ,CI"></div>' +
+    '<div class="f"><label for="paysMF">Pays MoneyFusion</label><input class="in" id="paysMF" value="' + esc(s.paysMF || '') + '" placeholder="BJ,CI,TG,SN"></div>' +
     '<button class="primary" onclick="saveSettings(this)">Enregistrer</button></div>' +
 
   '<div class="sec"><h3>Rythme des relances</h3><div class="hint">La 1re relance attend un peu, pour laisser au client le temps de finir seul.</div>' +
