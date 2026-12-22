@@ -479,13 +479,13 @@ function emailGo(cle) {
     var u = mailLink(r, withBody);
     if (ANDROID || IOS) location.href = u; else window.open(u, '_blank');
   }
+  // Copie de secours (message avec liens) puis ouverture immédiate de l'email déjà rempli
   try {
     var item = new ClipboardItem({ 'text/html': new Blob([mailHtml(txt)], { type: 'text/html' }), 'text/plain': new Blob([txt], { type: 'text/plain' }) });
-    navigator.clipboard.write([item]).then(function () {
-      toast('Email prêt avec le message et les liens. Une fois envoyé, revenez cliquer sur « Envoyé ».', 9000);
-      open(true);
-    }, function () { open(true); });
-  } catch (e) { open(true); }
+    navigator.clipboard.write([item]).catch(function () {});
+  } catch (e) {}
+  toast('Email prêt : objet, message et lien déjà remplis. Une fois envoyé, revenez cliquer sur « Envoyé ».', 9000);
+  open(true);
 }
 var ANDROID = /android/i.test(navigator.userAgent), IOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 function TGT(mode) { return (ANDROID || (IOS && mode !== 'biz')) ? '' : ' target="_blank"'; }
