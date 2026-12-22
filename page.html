@@ -456,7 +456,8 @@ function template(r) {
 }
 function mailSubject(r) {
   var items = (r.items && r.items.length > 1) ? r.items : [r];
-  return items.map(function (x) { return String(x.produit || '').replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' · ');
+  // Un seul titre, même si le client voulait plusieurs livres
+  return String(items[0].produit || r.produit || '').replace(/\s+/g, ' ').trim();
 }
 function mailBody(r) { return (S.edits[r.cle] !== undefined ? S.edits[r.cle] : template(r)) + '\n\nL’équipe ' + (r.boutique || ''); }
 function mailHtml(txt) {
